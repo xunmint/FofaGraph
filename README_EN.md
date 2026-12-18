@@ -45,7 +45,7 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:5173` in your browser and configure your FOFA API Key via the top-right **Settings** button (custom API Base URLs are also supported).
+Open `http://localhost:5173` in your browser and configure your FOFA API Key via the top-right **Settings** button.
 
 ### Docker Compose
 

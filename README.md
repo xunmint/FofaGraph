@@ -80,7 +80,7 @@ FofaGraph
    浏览器访问 `http://localhost:5173`（若已执行 `npm run build`，后端 `http://127.0.0.1:8765` 也会自动托管完整单端口 Web 应用）。
 
 3. **配置 FOFA API Key**：
-   * 点击页面右上角「设置」，填入你的 FOFA API Key（亦支持自定义兼容接口的 API Base URL），点击保存即可；
+   * 点击页面右上角「设置」，填入你的 FOFA API Key 并点击保存即可；
    * 或直接复制 `.env.example` 为 `.env` 并填写 `FOFA_API_KEY`。
 
 ### 方式二：Docker Compose 一键部署
