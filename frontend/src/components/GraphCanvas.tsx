@@ -90,13 +90,14 @@ function findFreeSpot(
   occupied: Array<[number, number]>,
   outwardAngle: number,
   slotIndex: number,
-  minDist = 110
+  bounds?: { minX: number; maxX: number; minY: number; maxY: number },
+  minDist = 104
 ): [number, number] {
-  const radii = [155, 225, 295, 365];
-  const angleOffsets = [0, 0.55, -0.55, 1.1, -1.1, 1.65, -1.65, 2.2, -2.2, 2.75, -2.75, Math.PI];
+  const radii = [135, 195, 255, 315];
+  const angleOffsets = [0, 0.52, -0.52, 1.04, -1.04, 1.56, -1.56, 2.08, -2.08, 2.6, -2.6, Math.PI];
 
-  // Spread sibling nodes around the outward direction first
-  const baseAngle = outwardAngle + (slotIndex % 2 === 0 ? 1 : -1) * Math.ceil(slotIndex / 2) * 0.48;
+  const baseAngle = outwardAngle + (slotIndex % 2 === 0 ? 1 : -1) * Math.ceil(slotIndex / 2) * 0.45;
+  let firstValidOutside: [number, number] | null = null;
 
   for (const r of radii) {
     for (const off of angleOffsets) {
@@ -108,13 +109,22 @@ function findFreeSpot(
         const dy = cy - oy;
         return dx * dx + dy * dy >= minDist * minDist;
       });
-      if (clear) {
+      if (!clear) continue;
+
+      const inside =
+        !bounds ||
+        (cx >= bounds.minX && cx <= bounds.maxX && cy >= bounds.minY && cy <= bounds.maxY);
+      if (inside) {
         return [cx, cy];
+      }
+      if (!firstValidOutside) {
+        firstValidOutside = [cx, cy];
       }
     }
   }
+  if (firstValidOutside) return firstValidOutside;
   const fallbackAngle = baseAngle + slotIndex * 0.7;
-  return [anchor[0] + Math.cos(fallbackAngle) * 240, anchor[1] + Math.sin(fallbackAngle) * 240];
+  return [anchor[0] + Math.cos(fallbackAngle) * 200, anchor[1] + Math.sin(fallbackAngle) * 200];
 }
 
 function truncateLabel(text: string, maxLen = 22): string {
@@ -239,11 +249,6 @@ export const GraphCanvas: React.FC = () => {
     const baseNodeMap = new Map<string, GraphNode>();
     baseNodes.forEach((n) => baseNodeMap.set(n.id, n));
 
-    const protectedIds = new Set<string>();
-    if (selectedNodeId) protectedIds.add(selectedNodeId);
-    if (pathSourceId) protectedIds.add(pathSourceId);
-    if (activePath?.found) activePath.node_ids.forEach((id) => protectedIds.add(id));
-
     const hiddenLeafIds = new Set<string>();
     const clusterList: ClusterInfo[] = [];
 
@@ -252,7 +257,7 @@ export const GraphCanvas: React.FC = () => {
       const leavesByOwner = new Map<string, GraphNode[]>();
       for (const n of baseNodes) {
         if (n.node_type !== 'Service') continue;
-        if (protectedIds.has(n.id) || n.tags.length > 0 || n.note.trim()) continue;
+        if (n.tags.length > 0 || n.note.trim()) continue;
         const inc = incident.get(n.id) || [];
         if (inc.length !== 1) continue;
         const edge = inc[0];
@@ -304,9 +309,6 @@ export const GraphCanvas: React.FC = () => {
     hideNoise,
     collapseLeafServices,
     expandedClusterOwners,
-    selectedNodeId,
-    pathSourceId,
-    activePath,
     searchQuery,
   ]);
 
@@ -891,6 +893,27 @@ export const GraphCanvas: React.FC = () => {
         const targetPositions: Record<string, [number, number]> = {};
         const siblingCounter = new Map<string, number>();
 
+        // Compute visible canvas bounds in world coordinates so new nodes stay cleanly inside the current viewport without any viewport jump
+        let visibleBounds: { minX: number; maxX: number; minY: number; maxY: number } | undefined;
+        if (containerRef.current) {
+          try {
+            const cw = containerRef.current.clientWidth;
+            const ch = containerRef.current.clientHeight;
+            const topLeft = graph.getCanvasByViewport([72, 72] as any);
+            const bottomRight = graph.getCanvasByViewport([cw - 72, ch - 84] as any);
+            if (Array.isArray(topLeft) && Array.isArray(bottomRight)) {
+              visibleBounds = {
+                minX: Math.min(topLeft[0], bottomRight[0]),
+                maxX: Math.max(topLeft[0], bottomRight[0]),
+                minY: Math.min(topLeft[1], bottomRight[1]),
+                maxY: Math.max(topLeft[1], bottomRight[1]),
+              };
+            }
+          } catch {
+            // fallback to unconstrained placement
+          }
+        }
+
         addedRawNodes.forEach((n: any, idx: number) => {
           const anchor = parentMap.get(n.id) || centroid;
           const anchorKey = `${Math.round(anchor[0])},${Math.round(anchor[1])}`;
@@ -902,7 +925,7 @@ export const GraphCanvas: React.FC = () => {
           const outwardAngle =
             Math.hypot(dx, dy) > 10 ? Math.atan2(dy, dx) : (idx * 2 * Math.PI) / Math.max(addedRawNodes.length, 1);
 
-          const target = findFreeSpot(anchor, occupied, outwardAngle, slot, 108);
+          const target = findFreeSpot(anchor, occupied, outwardAngle, slot, visibleBounds, 102);
           occupied.push(target);
           posCacheRef.current.set(n.id, target);
           targetPositions[n.id] = target;
@@ -1018,11 +1041,6 @@ export const GraphCanvas: React.FC = () => {
           prevNodeIdsRef.current = currentIds;
           prevEdgeIdsRef.current = currentEdgeIds;
 
-          // Only adapt zoom silently if new nodes genuinely overflow the viewport
-          if (Object.keys(targetPositions).length > 0) {
-            await graph.fitView({ when: 'overflow', direction: 'both' }, false);
-          }
-
           if (addedRawNodes.length > 0) {
             const addedSet = new Set<string>(addedRawNodes.map((n: any) => n.id));
             if (newcomerTimerRef.current) window.clearTimeout(newcomerTimerRef.current);
@@ -1081,9 +1099,9 @@ export const GraphCanvas: React.FC = () => {
         });
 
         if (structureData.nodes.length > 0) {
-          // Instant centered fit with ZERO whole-graph slide; keep small starter graphs at natural 1x scale so later steps have room to grow
+          // Reserve comfortable breathing room around small starter graphs so subsequent steps grow inside viewport with zero jumps
           if (structureData.nodes.length <= 8) {
-            await graph.zoomTo(1, false);
+            await graph.zoomTo(0.82, false);
             await graph.fitCenter(false);
           } else {
             await graph.fitView({ when: 'always', direction: 'both' }, false);
