@@ -273,6 +273,10 @@ export const MESSAGES = {
     accountRemainQuery: '剩余查询次数',
     testConnection: '测试连接 (/info/my)',
     saveConfig: '保存配置',
+    demoSettingsTitle: '在线演示只读模式',
+    demoSettingsDesc: '当前为纯前端演示站点，已禁用 FOFA API Key 填写与提交，不收集任何密钥。如需连接真实 FOFA API，请在本地或 Docker 私有部署。',
+    demoSettingsKeyDisabled: '演示站已禁用密钥填写',
+    demoSelfHostLink: '查看本地部署指南',
 
     // ExportModal
     exportTitle: '导出关联图谱与溯源分析报告',
@@ -537,6 +541,10 @@ export const MESSAGES = {
     accountRemainQuery: 'Remaining Queries',
     testConnection: 'Test Connection (/info/my)',
     saveConfig: 'Save Settings',
+    demoSettingsTitle: 'Online Demo (Read-Only)',
+    demoSettingsDesc: 'This is a pure-frontend static demo. FOFA API Key input is disabled and no credentials are collected. Self-host locally or via Docker to use your own FOFA API Key.',
+    demoSettingsKeyDisabled: 'Disabled in online demo',
+    demoSelfHostLink: 'Self-Hosting Guide',
 
     // ExportModal
     exportTitle: 'Export Graph & Intelligence Report',

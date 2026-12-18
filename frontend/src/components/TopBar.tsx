@@ -247,7 +247,7 @@ export const TopBar: React.FC = () => {
         </button>
 
         {/* User Account Menu */}
-        {user && (
+        {user && !IS_STATIC_DEMO && (
           <div className="relative ml-0.5">
             <button
               onClick={() => setUserMenuOpen((v) => !v)}

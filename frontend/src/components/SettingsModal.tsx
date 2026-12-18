@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { CheckCircle2, KeyRound, Loader2, Save, Server, X } from 'lucide-react';
-import { api } from '../api/client';
+import { CheckCircle2, ExternalLink, KeyRound, Loader2, Lock, Save, Server, X } from 'lucide-react';
+import { IS_STATIC_DEMO, api } from '../api/client';
 import { useT } from '../i18n';
 import { useGraphStore } from '../store/useGraphStore';
 
@@ -37,6 +37,7 @@ export const SettingsModal: React.FC = () => {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (IS_STATIC_DEMO) return;
     setSaving(true);
     try {
       const payload: Record<string, any> = {
@@ -89,6 +90,16 @@ export const SettingsModal: React.FC = () => {
         </div>
 
         <form onSubmit={handleSave} className="p-5 space-y-4">
+          {IS_STATIC_DEMO && (
+            <div className="p-3.5 rounded-xl bg-white/[0.03] border border-white/[0.09] flex items-start gap-2.5">
+              <Lock className="w-4 h-4 text-zinc-400 shrink-0 mt-0.5" />
+              <div className="space-y-1">
+                <div className="text-xs font-medium text-zinc-200">{t('demoSettingsTitle')}</div>
+                <p className="text-[11px] leading-relaxed text-zinc-400">{t('demoSettingsDesc')}</p>
+              </div>
+            </div>
+          )}
+
           <div>
             <label className="block text-xs text-zinc-300 mb-1.5 flex items-center gap-1.5">
               <Server className="w-3.5 h-3.5 text-zinc-500" />
@@ -98,7 +109,9 @@ export const SettingsModal: React.FC = () => {
               value={apiBase}
               onChange={(e) => setApiBase(e.target.value)}
               placeholder="https://fofa.info"
-              className="w-full h-9 bg-zinc-950 border border-white/[0.1] rounded-lg px-3 text-xs font-mono text-zinc-100 focus:outline-none focus:border-zinc-500 transition"
+              disabled={IS_STATIC_DEMO}
+              readOnly={IS_STATIC_DEMO}
+              className="w-full h-9 bg-zinc-950 border border-white/[0.1] rounded-lg px-3 text-xs font-mono text-zinc-100 focus:outline-none focus:border-zinc-500 disabled:opacity-50 disabled:cursor-not-allowed transition"
             />
             <p className="text-[11px] text-zinc-500 mt-1">
               {t('apiBaseHint')} <code className="text-zinc-300">https://fofa.info</code>
@@ -108,7 +121,7 @@ export const SettingsModal: React.FC = () => {
           <div>
             <label className="block text-xs text-zinc-300 mb-1.5">
               FOFA API Key
-              {settings?.fofa_api_key_configured && (
+              {!IS_STATIC_DEMO && settings?.fofa_api_key_configured && (
                 <span className="text-emerald-400 font-mono ml-1.5 text-[11px]">
                   ({settings.fofa_api_key_masked})
                 </span>
@@ -116,10 +129,18 @@ export const SettingsModal: React.FC = () => {
             </label>
             <input
               type="password"
-              value={apiKey}
+              value={IS_STATIC_DEMO ? '' : apiKey}
               onChange={(e) => setApiKey(e.target.value)}
-              placeholder={settings?.fofa_api_key_configured ? t('apiKeyPlaceholderKeep') : t('apiKeyPlaceholderNew')}
-              className="w-full h-9 bg-zinc-950 border border-white/[0.1] rounded-lg px-3 text-xs font-mono text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-zinc-500 transition"
+              disabled={IS_STATIC_DEMO}
+              readOnly={IS_STATIC_DEMO}
+              placeholder={
+                IS_STATIC_DEMO
+                  ? t('demoSettingsKeyDisabled')
+                  : settings?.fofa_api_key_configured
+                  ? t('apiKeyPlaceholderKeep')
+                  : t('apiKeyPlaceholderNew')
+              }
+              className="w-full h-9 bg-zinc-950 border border-white/[0.1] rounded-lg px-3 text-xs font-mono text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-zinc-500 disabled:opacity-50 disabled:cursor-not-allowed transition"
             />
             <p className="text-[11px] text-zinc-500 mt-1">{t('apiKeyLocalHint')}</p>
           </div>
@@ -133,7 +154,9 @@ export const SettingsModal: React.FC = () => {
                 max={720}
                 value={cacheTtl}
                 onChange={(e) => setCacheTtl(Number(e.target.value))}
-                className="w-full h-9 bg-zinc-950 border border-white/[0.1] rounded-lg px-3 text-xs font-mono text-zinc-100 focus:outline-none focus:border-zinc-500 transition"
+                disabled={IS_STATIC_DEMO}
+                readOnly={IS_STATIC_DEMO}
+                className="w-full h-9 bg-zinc-950 border border-white/[0.1] rounded-lg px-3 text-xs font-mono text-zinc-100 focus:outline-none focus:border-zinc-500 disabled:opacity-50 disabled:cursor-not-allowed transition"
               />
             </div>
             <div>
@@ -144,13 +167,15 @@ export const SettingsModal: React.FC = () => {
                 max={1000}
                 value={fetchSize}
                 onChange={(e) => setFetchSize(Number(e.target.value))}
-                className="w-full h-9 bg-zinc-950 border border-white/[0.1] rounded-lg px-3 text-xs font-mono text-zinc-100 focus:outline-none focus:border-zinc-500 transition"
+                disabled={IS_STATIC_DEMO}
+                readOnly={IS_STATIC_DEMO}
+                className="w-full h-9 bg-zinc-950 border border-white/[0.1] rounded-lg px-3 text-xs font-mono text-zinc-100 focus:outline-none focus:border-zinc-500 disabled:opacity-50 disabled:cursor-not-allowed transition"
               />
             </div>
           </div>
 
           {/* Live Account Card */}
-          {account && (
+          {!IS_STATIC_DEMO && account && (
             <div className="p-3 rounded-xl bg-emerald-500/[0.08] border border-emerald-500/25 text-xs space-y-1">
               <div className="flex items-center gap-1.5 text-emerald-300 font-medium">
                 <CheckCircle2 className="w-3.5 h-3.5" />
@@ -165,39 +190,57 @@ export const SettingsModal: React.FC = () => {
             </div>
           )}
 
-          {accountError && !account && (
+          {!IS_STATIC_DEMO && accountError && !account && (
             <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/25 text-xs text-rose-300">
               {accountError}
             </div>
           )}
 
           <div className="pt-2 border-t border-white/[0.06] flex items-center justify-between">
-            <button
-              type="button"
-              onClick={handleTest}
-              disabled={testing}
-              className="h-8 px-3 rounded-lg bg-white/[0.05] hover:bg-white/[0.09] border border-white/[0.08] text-xs text-zinc-200 flex items-center gap-1.5 transition"
-            >
-              {testing && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-              {t('testConnection')}
-            </button>
+            {IS_STATIC_DEMO ? (
+              <a
+                href="https://github.com/xunmint/FofaGraph#readme"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="h-8 px-3 rounded-lg bg-white/[0.05] hover:bg-white/[0.09] border border-white/[0.08] text-xs text-zinc-200 inline-flex items-center gap-1.5 transition"
+              >
+                <ExternalLink className="w-3.5 h-3.5 text-zinc-400" />
+                {t('demoSelfHostLink')}
+              </a>
+            ) : (
+              <button
+                type="button"
+                onClick={handleTest}
+                disabled={testing}
+                className="h-8 px-3 rounded-lg bg-white/[0.05] hover:bg-white/[0.09] border border-white/[0.08] text-xs text-zinc-200 flex items-center gap-1.5 transition"
+              >
+                {testing && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                {t('testConnection')}
+              </button>
+            )}
 
             <div className="flex gap-2">
               <button
                 type="button"
                 onClick={() => setSettingsModalOpen(false)}
-                className="h-8 px-3.5 rounded-lg text-xs text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.06] transition"
+                className={
+                  IS_STATIC_DEMO
+                    ? 'h-8 px-4 rounded-lg bg-zinc-100 hover:bg-white text-zinc-950 font-medium text-xs transition'
+                    : 'h-8 px-3.5 rounded-lg text-xs text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.06] transition'
+                }
               >
                 {t('close')}
               </button>
-              <button
-                type="submit"
-                disabled={saving}
-                className="h-8 px-4 rounded-lg bg-zinc-100 hover:bg-white text-zinc-950 font-medium text-xs flex items-center gap-1.5 transition"
-              >
-                {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
-                {t('saveConfig')}
-              </button>
+              {!IS_STATIC_DEMO && (
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="h-8 px-4 rounded-lg bg-zinc-100 hover:bg-white text-zinc-950 font-medium text-xs flex items-center gap-1.5 transition"
+                >
+                  {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+                  {t('saveConfig')}
+                </button>
+              )}
             </div>
           </div>
         </form>
