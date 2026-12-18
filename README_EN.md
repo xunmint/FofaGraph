@@ -2,14 +2,14 @@
 
 **Interactive FOFA Asset Correlation Graph & Autonomous Multi-Hop Pivoting Workbench**
 
-[![Live Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-10b981.svg)](https://xunmint.github.io/FofaGraph/)
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-Cloudflare%20Pages-f38020.svg)](https://fofagraph.pages.dev/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-cyan.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-blue.svg)](pyproject.toml)
 [![FastAPI](https://img.shields.io/badge/Backend-FastAPI-009688.svg)](backend/fofagraph/app.py)
 [![AntV G6](https://img.shields.io/badge/Graph-AntV%20G6%20v5-7c3aed.svg)](frontend/package.json)
 [![i18n](https://img.shields.io/badge/i18n-中文%20%2F%20English-zinc.svg)](README.md)
 
-**[🚀 Try Online Demo](https://xunmint.github.io/FofaGraph/)** · [中文文档](README.md)
+**[🚀 Try Online Demo](https://fofagraph.pages.dev/)** · [中文文档](README.md)
 
 <p align="center">
   <img src="docs/assets/demo-auto-pivot.gif" alt="FofaGraph Autonomous Multi-Hop Pivoting Demo" width="100%" />
