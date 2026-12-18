@@ -92,7 +92,7 @@ export const MESSAGES = {
     entitiesEdges: '{nodes} 实体 · {edges} 关联',
     deleteProject: '删除项目',
     autoPivotBtn: '自动溯源',
-    autoPivotTip: '输入一个目标或基于当前画布，自动多跳防爆扩线',
+    autoPivotTip: '输入一个目标或基于当前画布，自动多跳扩线与数量上限控制',
     addSeedBtn: '新增种子',
     demoBtn: '演示案例',
     demoTip: '实时回放 6 阶段全自动多跳溯源过程（无需 FOFA API Key）',
@@ -181,7 +181,7 @@ export const MESSAGES = {
 
     // AutoPivotModal
     autoPivotTitle: '自动多跳溯源',
-    autoPivotDesc: '按信号纯度自动编排 FOFA 拓线，内置噪音与防爆拦截护栏',
+    autoPivotDesc: '按信号纯度自动编排 FOFA 拓线，支持噪音跳过与命中数量上限控制',
     modeSeed: '输入新起点',
     modeCanvas: '从当前画布 ({count})',
     modeNode: '从指定节点',
@@ -195,7 +195,7 @@ export const MESSAGES = {
     stepUnit: '步',
     perStepSize: '单步拉取',
     itemUnit: '条',
-    maxPivotHits: '防爆阈值',
+    maxPivotHits: '命中上限',
     expandDims: '自动展开维度',
     skipNoise: '跳过 CDN/噪音',
     excludeHoneypot: '排除蜜罐',
@@ -214,7 +214,7 @@ export const MESSAGES = {
     demoDoneToast: '自动溯源演示完成，已自动高亮完整跨洲际关联证据链',
 
     // PivotGuardModal
-    pivotGuardTitle: '防爆预检与拓线执行',
+    pivotGuardTitle: '查询预估与拓线执行',
     pivotTarget: '目标',
     previewSection: '预估命中规模与风险评估',
     recheck: '重新预检',
@@ -356,7 +356,7 @@ export const MESSAGES = {
     entitiesEdges: '{nodes} nodes · {edges} edges',
     deleteProject: 'Delete workspace',
     autoPivotBtn: 'Auto-Pivot',
-    autoPivotTip: 'Autonomous multi-hop FOFA pivoting with explosion guardrails',
+    autoPivotTip: 'Autonomous multi-hop FOFA pivoting with hit-volume limits',
     addSeedBtn: 'Add Seed',
     demoBtn: 'Live Demo',
     demoTip: 'Replay a 6-stage autonomous pivoting walkthrough (no API key needed)',
@@ -445,7 +445,7 @@ export const MESSAGES = {
 
     // AutoPivotModal
     autoPivotTitle: 'Autonomous Multi-Hop Pivot',
-    autoPivotDesc: 'Signal-prioritized FOFA pivoting with automatic CDN & explosion guardrails',
+    autoPivotDesc: 'Signal-prioritized FOFA pivoting with noise skipping and hit-volume limits',
     modeSeed: 'New Seed',
     modeCanvas: 'Current Canvas ({count})',
     modeNode: 'Selected Node',
@@ -459,7 +459,7 @@ export const MESSAGES = {
     stepUnit: '',
     perStepSize: 'Per Step',
     itemUnit: '',
-    maxPivotHits: 'Hit Guard',
+    maxPivotHits: 'Max Hits',
     expandDims: 'Pivot Dimensions',
     skipNoise: 'Skip CDN / Noise',
     excludeHoneypot: 'Exclude Honeypots',
@@ -478,7 +478,7 @@ export const MESSAGES = {
     demoDoneToast: 'Demo playback finished with full cross-region correlation path highlighted',
 
     // PivotGuardModal
-    pivotGuardTitle: 'Pre-Expansion Quota Guard',
+    pivotGuardTitle: 'Query Preview & Pivot',
     pivotTarget: 'Target',
     previewSection: 'Estimated Volume & Risk Assessment',
     recheck: 'Recheck',

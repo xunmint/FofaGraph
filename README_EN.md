@@ -24,27 +24,27 @@ Instead of manually copying IPs, certificates, and icon hashes across spreadshee
 
 ### Key Features
 
-* **Autonomous Multi-Hop Pivoting (Auto-Pivot)**: Start from a single seed or any canvas node. The engine prioritizes high-signal pivots (`Icon > Cert > JARM > ICP > FID > Domain > IP`), automatically skips CDN/noise nodes and high-cardinality explosions, and streams live graph growth via SSE.
-* **9-Entity Graph Model & Pre-Expansion Quota Guard**: Right-click any `IP`, `Domain`, `Service`, `Cert`, `Icon`, `JARM`, `ICP`, `ASN`, or `FID` node to preview hit volume via `/api/v1/search/stats` before spending FOFA quota.
+* **Autonomous Multi-Hop Pivoting (Auto-Pivot)**: Start from a single seed or any canvas node. The engine prioritizes high-signal pivots (`Icon > Cert > JARM > ICP > FID > Domain > IP`), automatically skips CDN/noise nodes and high-volume queries, and streams live graph growth via SSE.
+* **9-Entity Graph Model & Query Volume Preview**: Right-click any `IP`, `Domain`, `Service`, `Cert`, `Icon`, `JARM`, `ICP`, `ASN`, or `FID` node to preview hit counts via `/api/v1/search/stats` before fetching records.
+* **Shortest Path Correlation (`Shift + Click`)**: `Shift + Click` any two entities on the canvas to compute and highlight the shortest correlation chain connecting them (`Esc` or click canvas to reset).
 * **Visual Clarity & Noise Filtering**: Built-in CDN/WAF & honeypot detection, **smart leaf-port cluster folding** (click dashed cluster nodes/edges to expand on demand), and **1-hop hover neighborhood spotlight**.
 * **Active URL Fingerprint Probe**: Supply a target URL to resolve its IP, compute FOFA-compatible MurmurHash3 `icon_hash` (with live thumbnail rendering), and extract TLS X.509 certificate metadata.
-* **Shortest Path Correlation**: `Shift + Click` any two nodes to highlight the shortest correlation chain connecting them (`Esc` or canvas click to reset).
 * **Built-in Account Auth & Local-First SQLite Storage**: `scrypt`-hashed credentials, first-run admin setup wizard, full API session protection, analyst tags & notes, audit logs, and zero-cost local response caching.
 * **Zero-Key 6-Stage Live Demo Playback**: Replay a full sanitized cross-region investigation step-by-step without configuring an API key.
-* **Bilingual UI (EN / 中文) & Multi-Format Export**: Instant language toggle plus export to high-res PNG, GraphML (Gephi/Maltego), JSON bundles, and Markdown intelligence reports.
+* **Multi-Format Export & Bilingual UI**: Built-in English/Chinese UI plus export to high-res PNG, GraphML (Gephi/Maltego), JSON bundles, and Markdown intelligence reports.
 
 ---
 
 ## Feature Demos
 
-### 1. Autonomous Multi-Hop Pivoting & Evidence Path Attribution
+### 1. Autonomous 6-Stage Multi-Hop Pivoting
 ![Autonomous Multi-Hop Pivoting](docs/assets/demo-auto-pivot.gif)
 
 ### 2. Multi-Layout Switching, Leaf Port Folding & Node Inspector
 ![Interactive Graph Exploration](docs/assets/demo-explore.gif)
 
-### 3. Explosion Guardrails & Instant Bilingual (EN / 中文) Switch
-![Guardrails & Bilingual UI](docs/assets/demo-i18n-controls.gif)
+### 3. Shortest Correlation Path Finder (`Shift + Click`)
+![Shortest Path Finder](docs/assets/demo-path-finder.gif)
 
 ### 4. Multi-Format Report Export & Built-in Authentication
 ![Report Export & Authentication](docs/assets/demo-export-auth.gif)
