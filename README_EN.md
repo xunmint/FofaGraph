@@ -1,13 +1,18 @@
 # FofaGraph
 
-**Interactive FOFA Asset Correlation Graph & Infrastructure Pivoting Workbench**
+**Interactive FOFA Asset Correlation Graph & Autonomous Multi-Hop Pivoting Workbench**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-cyan.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-blue.svg)](pyproject.toml)
 [![FastAPI](https://img.shields.io/badge/Backend-FastAPI-009688.svg)](backend/fofagraph/app.py)
 [![AntV G6](https://img.shields.io/badge/Graph-AntV%20G6%20v5-7c3aed.svg)](frontend/package.json)
+[![i18n](https://img.shields.io/badge/i18n-中文%20%2F%20English-zinc.svg)](README.md)
 
 [中文文档](README.md)
+
+<p align="center">
+  <img src="docs/assets/demo-auto-pivot.gif" alt="FofaGraph Autonomous Multi-Hop Pivoting Demo" width="100%" />
+</p>
 
 ---
 
@@ -19,14 +24,30 @@ Instead of manually copying IPs, certificates, and icon hashes across spreadshee
 
 ### Key Features
 
-* **9-Entity Graph Model & One-Click Pivoting**: Right-click any `IP`, `Domain`, `Service`, `Cert`, `Icon`, `JARM`, `ICP`, `ASN`, or `FID` node to pivot across FOFA dimensions with automatic entity deduplication.
-* **Pre-Expansion Quota Guard**: Automatically invokes `/api/v1/search/stats` before expanding a node to estimate hit volume, show top country/port distributions, and warn against high-cardinality or shared-template explosions.
-* **CDN & Honeypot Noise Filtering**: Built-in detection rules for major CDN/WAF providers (Cloudflare, Akamai, Fastly, etc.) and honeypot heuristics with one-click noise hiding.
-* **Active URL Fingerprint Probe**: Supply a target URL to resolve its IP, fetch its Favicon and compute FOFA-compatible MurmurHash3 `icon_hash` (with live thumbnail rendering on the canvas), and parse TLS X.509 certificate metadata as a starting seed cluster.
-* **Shortest Path Correlation**: `Shift + Click` any two nodes to highlight the shortest correlation chain connecting them.
-* **Local-First SQLite Storage & Zero-Cost Cache**: Persistent multi-workspace projects, analyst tags & Markdown notes, API audit logs, and configurable response caching to protect your FOFA query quota.
-* **Zero-Key Offline Demo Mode**: Ships with a sanitized simulation dataset so you can explore the full graph experience immediately without an API key.
-* **Multi-Format Export**: Export high-res PNG snapshots, GraphML (Gephi/Maltego compatible), JSON bundles, and structured Markdown investigation reports.
+* **Autonomous Multi-Hop Pivoting (Auto-Pivot)**: Start from a single seed or any canvas node. The engine prioritizes high-signal pivots (`Icon > Cert > JARM > ICP > FID > Domain > IP`), automatically skips CDN/noise nodes and high-cardinality explosions, and streams live graph growth via SSE.
+* **9-Entity Graph Model & Pre-Expansion Quota Guard**: Right-click any `IP`, `Domain`, `Service`, `Cert`, `Icon`, `JARM`, `ICP`, `ASN`, or `FID` node to preview hit volume via `/api/v1/search/stats` before spending FOFA quota.
+* **Visual Clarity & Noise Filtering**: Built-in CDN/WAF & honeypot detection, **smart leaf-port cluster folding** (click dashed cluster nodes/edges to expand on demand), and **1-hop hover neighborhood spotlight**.
+* **Active URL Fingerprint Probe**: Supply a target URL to resolve its IP, compute FOFA-compatible MurmurHash3 `icon_hash` (with live thumbnail rendering), and extract TLS X.509 certificate metadata.
+* **Shortest Path Correlation**: `Shift + Click` any two nodes to highlight the shortest correlation chain connecting them (`Esc` or canvas click to reset).
+* **Built-in Account Auth & Local-First SQLite Storage**: `scrypt`-hashed credentials, first-run admin setup wizard, full API session protection, analyst tags & notes, audit logs, and zero-cost local response caching.
+* **Zero-Key 6-Stage Live Demo Playback**: Replay a full sanitized cross-region investigation step-by-step without configuring an API key.
+* **Bilingual UI (EN / 中文) & Multi-Format Export**: Instant language toggle plus export to high-res PNG, GraphML (Gephi/Maltego), JSON bundles, and Markdown intelligence reports.
+
+---
+
+## Feature Demos
+
+### 1. Autonomous Multi-Hop Pivoting & Evidence Path Attribution
+![Autonomous Multi-Hop Pivoting](docs/assets/demo-auto-pivot.gif)
+
+### 2. Multi-Layout Switching, Leaf Port Folding & Node Inspector
+![Interactive Graph Exploration](docs/assets/demo-explore.gif)
+
+### 3. Explosion Guardrails & Instant Bilingual (EN / 中文) Switch
+![Guardrails & Bilingual UI](docs/assets/demo-i18n-controls.gif)
+
+### 4. Multi-Format Report Export & Built-in Authentication
+![Report Export & Authentication](docs/assets/demo-export-auth.gif)
 
 ---
 
@@ -45,12 +66,13 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:5173` in your browser and configure your FOFA API Key via the top-right **Settings** button.
+Open `http://localhost:5173`, complete the first-run admin account setup, and configure your FOFA API Key via the top-right **Settings** button (or click **Live Demo** immediately without a key).
 
 ### Docker Compose
 
 ```bash
 cp .env.example .env
+# Optional: pre-configure FOFAGRAPH_ADMIN_PASSWORD and FOFA_API_KEY in .env
 docker compose up -d --build
 ```
 

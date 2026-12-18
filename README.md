@@ -1,14 +1,19 @@
 # FofaGraph
 
-**开源、本地优先的 FOFA 关联图谱与基础设施溯源工作台**  
-*Interactive FOFA Asset Correlation Graph & Infrastructure Pivoting Workbench*
+**开源、本地优先的 FOFA 关联图谱与自动化基础设施溯源工作台**  
+*Interactive FOFA Asset Correlation Graph & Autonomous Multi-Hop Pivoting Workbench*
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-cyan.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-blue.svg)](pyproject.toml)
 [![FastAPI](https://img.shields.io/badge/Backend-FastAPI-009688.svg)](backend/fofagraph/app.py)
 [![AntV G6](https://img.shields.io/badge/Graph-AntV%20G6%20v5-7c3aed.svg)](frontend/package.json)
+[![i18n](https://img.shields.io/badge/i18n-中文%20%2F%20English-zinc.svg)](README_EN.md)
 
 [English Documentation](README_EN.md)
+
+<p align="center">
+  <img src="docs/assets/demo-auto-pivot.gif" alt="FofaGraph 一键自动多跳溯源与路径归因演示" width="100%" />
+</p>
 
 ---
 
@@ -18,15 +23,38 @@
 
 传统的表格类测绘工具在面对多跳关联时非常低效，而大型商业图谱平台又过于笨重。**FofaGraph** 基于 **Python (FastAPI) + React + AntV G6 v5** 构建，将 FOFA 全套测绘 API 转化为一张**所见即所得的交互式关系画布**：
 
-* **一键智能自动多跳溯源（Auto-Pivot）**：输入 1 个起点（或基于画布任意节点），引擎按信号纯度（`Icon > Cert > JARM > ICP > Domain > IP`）自动编排多轮 FOFA 拓线，内置最大跳数、步数预算、CDN 跳过与单维度防爆拦截护栏，并通过 SSE 实时流式驱动画布动态生长。
-* **右键多维拓线（One-Click Pivot）**：选中任意 `IP` / `Domain` / `Service` / `Cert` / `Icon` / `JARM` / `ICP` / `ASN` / `FID` 节点，右键一键向 FOFA 展开关联实体，自动去重合并。
-* **展开前防爆预检与 F 点管家（Quota Guard）**：拓线前自动调用 `/v1/search/stats` 预估命中规模与 Top 分布，提前拦截公共模板或泛解析导致的高爆风险，并支持按需限定条数与叠加过滤语法。
-* **CDN / 蜜罐噪音自动治理**：内置常见 CDN/WAF（Cloudflare、Akamai、Fastly、阿里云/腾讯云边缘等）网段与 ASN 规则库及蜜罐识别，自动标记并支持一键隐藏噪音节点。
-* **URL 主动指纹探针起手**：输入任意目标网址，本地自动提取 DNS 解析 IP、抓取 Favicon 计算 FOFA 同款 MurmurHash3 `icon_hash`（并在画布直接渲染真实缩略图）及 TLS X.509 证书元数据，一键开启全网反查。
-* **最短关联路径高亮（Path Finder）**：按住 `Shift` 依次点击画布上任意两个看似无关的实体，自动计算并高亮它们之间的最短关联链路。
-* **本地 SQLite 持久化与智能缓存**：多项目空间管理、分析师标签与 Markdown 笔记留存；所有 API 响应自动缓存（默认 24 小时），重复拓线 **0 F 点消耗**，附带完整 API 审计日志。
-* **零 Key 离线演示模式**：首次启动自动内置一份脱敏仿真溯源案例，无需配置 FOFA API Key 即可体验完整图谱交互。
-* **多格式专业交付**：支持导出 **高清 PNG 拓扑图**、**GraphML**（兼容 Gephi / Maltego）、**JSON 全量包** 以及 **结构化 Markdown 溯源分析报告**。
+* **一键智能自动多跳溯源（Auto-Pivot）**：输入 1 个起点（或基于画布任意节点），引擎按信号纯度（`Icon > Cert > JARM > ICP > FID > Domain > IP`）自动编排多轮 FOFA 拓线，内置最大跳数、步数预算、CDN 跳过与单维度防爆拦截护栏，启动后自动折叠至右下角实时流式驱动画布平滑生长。
+* **右键多维拓线与防爆预检（Quota Guard）**：选中任意 `IP` / `Domain` / `Service` / `Cert` / `Icon` / `JARM` / `ICP` / `ASN` / `FID` 节点，展开前自动预估命中规模与风险等级，拦截公共模板或泛解析导致的高爆与 F 点浪费。
+* **视觉清晰度与噪音治理**：内置常见 CDN/WAF（Cloudflare、Akamai、Fastly、阿里云/腾讯云边缘等）网段与 ASN 识别、蜜罐过滤、**孤立叶子端口智能折叠聚合簇**（点击可按需展开）及 **悬停 1 跳邻域聚光灯**。
+* **URL 主动指纹探针起手**：输入任意目标网址，本地自动提取 DNS 解析 IP、抓取 Favicon 计算 FOFA 同款 MurmurHash3 `icon_hash`（画布直接渲染缩略图）及 TLS X.509 证书元数据。
+* **最短关联路径高亮（Path Finder）**：按住 `Shift` 依次点击画布上任意两个实体，自动计算并高亮它们之间的最短关联链路。
+* **本地账户鉴权与 SQLite 持久化**：内置 `scrypt` 密码哈希登录与首次启动管理员初始化引导、改密/登出与全接口 `401` 保护；所有 API 响应自动缓存（默认 24 小时），重复拓线 **0 F 点消耗**。
+* **零 Key 实时 6 阶段演示回放**：内置完整脱敏仿真溯源剧本，无需配置 FOFA API Key 即可一键观看全自动多跳溯源与路径归因全过程。
+* **全界面中英文无缝切换 + 多格式专业交付**：支持 `中 / EN` 一键切换，支持导出 **高清 PNG 拓扑图**、**GraphML**（兼容 Gephi / Maltego）、**JSON 全量包** 及 **结构化 Markdown 溯源分析报告**。
+
+---
+
+## 核心功能演示
+
+### 1. 一键 6 阶段全自动多跳溯源与证据链归因
+> 自动从单点起手 → 主动探针提取 Favicon → 跳过 Cloudflare CDN 噪音 → 穿透定位真实源站 → 触发防爆拦截与跨洲际 JARM 追踪 → 自动高亮完整最短关联路径。
+
+![一键自动多跳溯源演示](docs/assets/demo-auto-pivot.gif)
+
+### 2. 多布局切换、孤立端口折叠聚合与右侧详情检查器
+> 支持力导向 / 层级 / 辐射 / 同心圆 4 种布局一键切换；自动将同一 IP 下的孤立端口折叠为聚合簇；点击任意核心枢纽查看主机属性、FOFA 快捷拓线与分析师笔记。
+
+![交互探索与多布局演示](docs/assets/demo-explore.gif)
+
+### 3. 自动溯源防爆护栏配置与全界面中英文无缝切换
+> 极简现代暗黑 UI，提供跳数分段控制、步进器与防爆阈值配置；点击顶栏 `EN / 中` 瞬间完成全界面中英文切换。
+
+![防爆护栏与双语切换演示](docs/assets/demo-i18n-controls.gif)
+
+### 4. 多格式溯源报告交付与本地账户登录保护
+> 实时预览并一键导出 PNG、Markdown 报告、GraphML 与 JSON；内置账户密码鉴权，公网/内网部署均安全可控。
+
+![报告导出与账户登录演示](docs/assets/demo-export-auth.gif)
 
 ---
 
@@ -36,8 +64,8 @@
 | :--- | :--- | :--- |
 | `/api/v1/info/my` | 顶部状态栏实时展示会员等级、F 点余额与连通性测试 | 动态适配不同会员等级 |
 | `/api/v1/search/stats` | 展开前防爆预检（预估命中量 + Top 国家/端口分布） | 遵守 1次/5秒 限流 + 自动降级计数兜底 |
-| `/api/v1/host/{ip}` | 双击/右键 IP 节点一键拉取主机开放端口、协议与产品栈画像 | 遵守 1次/秒 限流 + SQLite 缓存 |
-| `/api/v1/search/all` | 常规多维拓线与实体关系抽取 | 字段权限不足时自动平滑降级（完整→标准→基础） |
+| `/api/v1/host/{ip}` | 双击/右键 IP 节点一键拉取主机开放端口、协议与产品栈画像 | 遵守 1次/秒 限流 + 降级兜底 + SQLite 缓存 |
+| `/api/v1/search/all` | 常规多维拓线与实体关系抽取 | 字段权限不足时自动平滑降级（完整→指纹→标准→基础） |
 | `/api/v1/search/next` | 大体量资产拓线的连续游标分页拉取 | 断点翻页 + 缓存复用 |
 
 ---
@@ -47,16 +75,18 @@
 ```text
 FofaGraph
 ├── backend/fofagraph/
-│   ├── app.py            # FastAPI 主服务与生产态前端静态托管
+│   ├── app.py            # FastAPI 主服务、鉴权路由与生产态前端静态托管
+│   ├── auth.py           # scrypt 密码哈希、会话管理与全接口鉴权守卫
 │   ├── fofa_client.py    # 异步 FOFA 全接口客户端（分桶限流、缓存、字段自动降级）
 │   ├── pivot_engine.py   # 9 类实体拓线矩阵、防爆预检、实体抽取与去重入库
+│   ├── auto_pivot.py     # 智能优先级多跳自动溯源引擎（SSE 实时流式推送）
 │   ├── probe.py          # URL 主动指纹探针（Favicon MurmurHash3 + TLS X.509 解析）
 │   ├── noise_filter.py   # CDN / WAF / 蜜罐识别与高基数风险评级引擎
 │   ├── graph_algo.py     # 最短关联路径 BFS、连通分量与核心枢纽度分析
 │   ├── exporter.py       # GraphML / JSON / Markdown 溯源报告生成器
-│   ├── database.py       # SQLite 持久化层（工作空间、图谱、缓存、审计、配置）
-│   └── demo_data.py      # 离线脱敏仿真溯源案例
-└── frontend/             # React 18 + TypeScript + Tailwind CSS + AntV G6 v5
+│   ├── database.py       # SQLite 持久化层（用户、会话、工作空间、图谱、缓存、审计）
+│   └── demo_data.py      # 6 阶段离线脱敏仿真溯源剧本与 SSE 回放引擎
+└── frontend/             # React 18 + TypeScript + Tailwind CSS + AntV G6 v5 + i18n
 ```
 
 ---
@@ -77,17 +107,17 @@ FofaGraph
    npm install
    npm run dev
    ```
-   浏览器访问 `http://localhost:5173`（若已执行 `npm run build`，后端 `http://127.0.0.1:8765` 也会自动托管完整单端口 Web 应用）。
+   浏览器访问 `http://localhost:5173`（执行 `npm run build` 后，后端 `http://127.0.0.1:8765` 也会自动托管完整单端口 Web 应用）。
 
-3. **配置 FOFA API Key**：
-   * 点击页面右上角「设置」，填入你的 FOFA API Key 并点击保存即可；
-   * 或直接复制 `.env.example` 为 `.env` 并填写 `FOFA_API_KEY`。
+3. **首次初始化与配置 FOFA API Key**：
+   * 首次打开页面请按引导创建管理员账号密码（亦可通过 `.env` 预置 `FOFAGRAPH_ADMIN_USER` / `FOFAGRAPH_ADMIN_PASSWORD`）；
+   * 登录后点击右上角「设置」，填入你的 FOFA API Key 并点击保存即可；或者直接点击「演示案例」零 Key 体验完整自动溯源回放。
 
 ### 方式二：Docker Compose 一键部署
 
 ```bash
 cp .env.example .env
-# 可选：在 .env 中填入 FOFA_API_KEY，或在 Web 界面中动态配置
+# 可选：在 .env 中预置 FOFAGRAPH_ADMIN_PASSWORD 与 FOFA_API_KEY
 docker compose up -d --build
 ```
 访问 `http://127.0.0.1:8765` 即可使用。
@@ -97,9 +127,10 @@ docker compose up -d --build
 ## 常用交互快捷键
 
 * **左键点击节点**：在右侧抽屉查看主机详情、证书、属性、标签与笔记。
-* **右键点击节点**：唤出 FOFA 多维拓线菜单（带展开前防爆预检）。
+* **右键点击节点**：唤出 FOFA 多维拓线菜单或以该节点为起点一键自动扩散。
+* **点击虚线聚合簇 / 连线文字**：按需展开对应 IP 下折叠的孤立端口服务。
 * **双击 IP 节点**：快速触发 `/v1/host` 主机全量端口画像。
-* **`Shift` + 依次点击两个节点**：高亮显示两实体之间的最短关联路径。
+* **`Shift` + 依次点击两个节点**：高亮显示两实体之间的最短关联路径（点击空白或按 `Esc` 恢复）。
 
 ---
 

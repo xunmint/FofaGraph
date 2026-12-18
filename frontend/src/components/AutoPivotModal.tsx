@@ -617,18 +617,18 @@ export const AutoPivotModal: React.FC = () => {
         {/* Footer */}
         <div className="px-5 py-3.5 border-t border-white/[0.07] flex items-center justify-between">
           <span className="text-[11px] text-zinc-500">{t('autoCollapseHint')}</span>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             <button
               onClick={closeAutoPivotModal}
-              className="h-8 px-3.5 rounded-lg text-xs text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.06] transition"
+              className="h-8 px-3.5 rounded-lg text-xs text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.06] whitespace-nowrap transition"
             >
               {t('cancel')}
             </button>
             <button
               onClick={handleStart}
-              className="h-8 px-4 rounded-lg bg-zinc-100 hover:bg-white text-zinc-950 font-medium text-xs flex items-center gap-1.5 transition"
+              className="h-8 px-4 rounded-lg bg-zinc-100 hover:bg-white text-zinc-950 font-medium text-xs flex items-center gap-1.5 whitespace-nowrap transition"
             >
-              <Play className="w-3 h-3 fill-current" />
+              <Play className="w-3 h-3 fill-current shrink-0" />
               {t('startAutoPivot')}
             </button>
           </div>
