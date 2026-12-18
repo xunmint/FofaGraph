@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fofagraph"
+version = "0.4.0"
+description = "Interactive FOFA Asset Correlation Graph & Infrastructure Pivoting Workbench"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+authors = [
+  { name = "FofaGraph Contributors" }
+]
+keywords = ["fofa", "osint", "asm", "threat-intelligence", "graph", "security"]
+dependencies = [
+  "fastapi>=0.115.0",
+  "uvicorn[standard]>=0.30.0",
+  "httpx>=0.27.0",
+  "pydantic>=2.8.0",
+  "pydantic-settings>=2.4.0",
+  "cryptography>=43.0.0",
+  "mmh3>=4.1.0",
+  "python-dotenv>=1.0.1",
+]
+
+[project.scripts]
+fofagraph = "fofagraph.__main__:main"
+
+[tool.setuptools.packages.find]
+where = ["backend"]
