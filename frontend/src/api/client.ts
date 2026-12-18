@@ -12,14 +12,60 @@ import type {
   Workspace,
 } from '../types/graph';
 
+const TOKEN_STORAGE_KEY = 'fofagraph_auth_token';
+let unauthorizedHandler: (() => void) | null = null;
+
+export function getAuthToken(): string {
+  try {
+    return localStorage.getItem(TOKEN_STORAGE_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+export function setAuthToken(token: string | null): void {
+  try {
+    if (token) {
+      localStorage.setItem(TOKEN_STORAGE_KEY, token);
+    } else {
+      localStorage.removeItem(TOKEN_STORAGE_KEY);
+    }
+  } catch {
+    // ignore storage restrictions
+  }
+}
+
+export function getAuthHeaders(): Record<string, string> {
+  const token = getAuthToken();
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
+export function registerUnauthorizedHandler(cb: () => void): void {
+  unauthorizedHandler = cb;
+}
+
+export interface AuthUser {
+  id: string;
+  username: string;
+  role: string;
+  created_at: string;
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const resp = await fetch(path, {
+    credentials: 'include',
     headers: {
       'Content-Type': 'application/json',
+      ...getAuthHeaders(),
       ...(init?.headers || {}),
     },
     ...init,
   });
+
+  if (resp.status === 401 && !path.startsWith('/api/auth/login') && !path.startsWith('/api/auth/setup')) {
+    setAuthToken(null);
+    unauthorizedHandler?.();
+  }
 
   if (!resp.ok) {
     let detail = `请求失败 (${resp.status})`;
@@ -36,6 +82,26 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const api = {
+  // Auth
+  getAuthStatus: () => request<{ initialized: boolean; version: string }>('/api/auth/status'),
+  authSetup: (username: string, password: string) =>
+    request<{ token: string; expires_at: string; user: AuthUser }>('/api/auth/setup', {
+      method: 'POST',
+      body: JSON.stringify({ username, password }),
+    }),
+  authLogin: (username: string, password: string) =>
+    request<{ token: string; expires_at: string; user: AuthUser }>('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ username, password }),
+    }),
+  authLogout: () => request<{ logged_out: boolean }>('/api/auth/logout', { method: 'POST' }),
+  authMe: () => request<AuthUser>('/api/auth/me'),
+  authChangePassword: (current_password: string, new_password: string) =>
+    request<{ token: string; expires_at: string; user: AuthUser }>('/api/auth/password', {
+      method: 'POST',
+      body: JSON.stringify({ current_password, new_password }),
+    }),
+
   // Settings & FOFA Account
   getSettings: () => request<AppSettings>('/api/settings'),
   updateSettings: (payload: Partial<{ fofa_api_base: string; fofa_api_key: string; cache_ttl_hours: number; default_fetch_size: number }>) =>
@@ -159,7 +225,15 @@ export const api = {
       body: JSON.stringify({ source_id, target_id, ignore_noise }),
     }),
   getExportText: async (workspaceId: string, fmt: 'json' | 'graphml' | 'md') => {
-    const resp = await fetch(`/api/workspaces/${workspaceId}/export/${fmt}`);
+    const resp = await fetch(`/api/workspaces/${workspaceId}/export/${fmt}`, {
+      credentials: 'include',
+      headers: getAuthHeaders(),
+    });
+    if (resp.status === 401) {
+      setAuthToken(null);
+      unauthorizedHandler?.();
+      throw new Error('登录已失效，请重新登录');
+    }
     if (!resp.ok) throw new Error(`导出失败 (${resp.status})`);
     return resp.text();
   },

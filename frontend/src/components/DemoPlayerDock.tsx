@@ -11,7 +11,7 @@ import {
   Square,
   X,
 } from 'lucide-react';
-import { api } from '../api/client';
+import { api, getAuthHeaders } from '../api/client';
 import { useGraphStore } from '../store/useGraphStore';
 
 interface DemoLog {
@@ -78,6 +78,8 @@ export const DemoPlayerDock: React.FC = () => {
     try {
       const resp = await fetch(`/api/workspaces/demo/stream?speed=${playSpeed}`, {
         method: 'POST',
+        credentials: 'include',
+        headers: getAuthHeaders(),
         signal: controller.signal,
       });
       if (!resp.ok || !resp.body) {

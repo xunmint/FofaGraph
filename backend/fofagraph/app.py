@@ -2,12 +2,20 @@ from __future__ import annotations
 
 from typing import Any, Dict, List
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, PlainTextResponse, Response, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import __version__
+from .auth import (
+    SESSION_COOKIE_NAME,
+    ensure_bootstrap_admin,
+    hash_password,
+    issue_session,
+    require_auth,
+    verify_password,
+)
 from .auto_pivot import run_auto_pivot_stream
 from .config import settings
 from .database import db
@@ -17,7 +25,9 @@ from .fofa_client import FofaAPIError, fofa_client
 from .graph_algo import compute_graph_stats, find_shortest_path
 from .models import (
     AuditLogOut,
+    AuthCredentialsRequest,
     AutoPivotRequest,
+    ChangePasswordRequest,
     GraphNodeOut,
     GraphStateOut,
     NodePositionsBatchRequest,
@@ -34,6 +44,7 @@ from .models import (
     SeedQueryRequest,
     SettingsOut,
     SettingsUpdateRequest,
+    UserOut,
     WorkspaceCreate,
     WorkspaceOut,
     WorkspaceUpdate,
@@ -47,6 +58,8 @@ from .pivot_engine import (
     preview_pivot,
 )
 from .probe import probe_target_url
+
+ensure_bootstrap_admin()
 
 app = FastAPI(
     title="FofaGraph API",
@@ -78,13 +91,106 @@ def _require_workspace(workspace_id: str) -> WorkspaceOut:
     return ws
 
 
-# ---------- Health & Settings ----------
+def _build_auth_response(user: Dict[str, Any], token: str, expires_at: str) -> JSONResponse:
+    user_out = UserOut(
+        id=user["id"],
+        username=user["username"],
+        role=user["role"],
+        created_at=user["created_at"],
+    )
+    resp = JSONResponse(
+        content={
+            "token": token,
+            "expires_at": expires_at,
+            "user": user_out.model_dump(),
+        }
+    )
+    resp.set_cookie(
+        key=SESSION_COOKIE_NAME,
+        value=token,
+        httponly=True,
+        samesite="lax",
+        max_age=settings.session_ttl_days * 86400,
+    )
+    return resp
+
+
+# ---------- Public Health & Auth Endpoints ----------
 @app.get("/api/health")
 async def health() -> Dict[str, Any]:
     return {"status": "ok", "version": __version__}
 
 
-@app.get("/api/settings", response_model=SettingsOut)
+@app.get("/api/auth/status")
+async def auth_status() -> Dict[str, Any]:
+    return {
+        "initialized": db.count_users() > 0,
+        "version": __version__,
+    }
+
+
+@app.post("/api/auth/setup")
+async def auth_setup(req: AuthCredentialsRequest) -> JSONResponse:
+    if db.count_users() > 0:
+        raise HTTPException(status_code=400, detail="管理员账户已初始化，请直接登录")
+    username = req.username.strip()
+    if not username:
+        raise HTTPException(status_code=400, detail="用户名不能为空")
+    user = db.create_user(username=username, password_hash=hash_password(req.password), role="admin")
+    token, expires_at = issue_session(user["id"])
+    return _build_auth_response(user, token, expires_at)
+
+
+@app.post("/api/auth/login")
+async def auth_login(req: AuthCredentialsRequest) -> JSONResponse:
+    if db.count_users() == 0:
+        raise HTTPException(status_code=400, detail="系统尚未初始化账户，请先设置管理员账号")
+    user = db.get_user_by_username(req.username)
+    if not user or not verify_password(req.password, user["password_hash"]):
+        raise HTTPException(status_code=401, detail="用户名或密码错误")
+    token, expires_at = issue_session(user["id"])
+    return _build_auth_response(user, token, expires_at)
+
+
+@app.post("/api/auth/logout")
+async def auth_logout(request: Request, user: Dict[str, Any] = Depends(require_auth)) -> JSONResponse:
+    token = getattr(request.state, "auth_token", "")
+    if token:
+        db.delete_session(token)
+    resp = JSONResponse(content={"logged_out": True})
+    resp.delete_cookie(SESSION_COOKIE_NAME)
+    return resp
+
+
+@app.get("/api/auth/me", response_model=UserOut)
+async def auth_me(user: Dict[str, Any] = Depends(require_auth)) -> UserOut:
+    return UserOut(
+        id=user["id"],
+        username=user["username"],
+        role=user["role"],
+        created_at=user["created_at"],
+    )
+
+
+@app.post("/api/auth/password")
+async def auth_change_password(
+    req: ChangePasswordRequest,
+    user: Dict[str, Any] = Depends(require_auth),
+) -> JSONResponse:
+    full_user = db.get_user_by_id(user["id"])
+    if not full_user or not verify_password(req.current_password, full_user["password_hash"]):
+        raise HTTPException(status_code=400, detail="当前密码不正确")
+    db.update_user_password(full_user["id"], hash_password(req.new_password))
+    # Issue a fresh session for the current client while old sessions are invalidated
+    token, expires_at = issue_session(full_user["id"])
+    return _build_auth_response(full_user, token, expires_at)
+
+
+# ---------- Protected API Router (Requires Authentication) ----------
+protected = APIRouter(prefix="/api", dependencies=[Depends(require_auth)])
+
+
+@protected.get("/settings", response_model=SettingsOut)
 async def get_settings() -> SettingsOut:
     cfg = db.get_runtime_config()
     key = cfg["fofa_api_key"]
@@ -97,7 +203,7 @@ async def get_settings() -> SettingsOut:
     )
 
 
-@app.put("/api/settings", response_model=SettingsOut)
+@protected.put("/settings", response_model=SettingsOut)
 async def update_settings(req: SettingsUpdateRequest) -> SettingsOut:
     if req.fofa_api_base is not None:
         base = req.fofa_api_base.strip().rstrip("/")
@@ -113,7 +219,7 @@ async def update_settings(req: SettingsUpdateRequest) -> SettingsOut:
     return await get_settings()
 
 
-@app.get("/api/fofa/account")
+@protected.get("/fofa/account")
 async def get_fofa_account() -> Dict[str, Any]:
     try:
         info = await fofa_client.get_account_info(force_refresh=True)
@@ -123,39 +229,39 @@ async def get_fofa_account() -> Dict[str, Any]:
 
 
 # ---------- Cache & Audit ----------
-@app.get("/api/audit", response_model=List[AuditLogOut])
+@protected.get("/audit", response_model=List[AuditLogOut])
 async def list_audit(limit: int = Query(default=100, ge=1, le=500)) -> List[AuditLogOut]:
     return [AuditLogOut(**row) for row in db.list_audit_logs(limit=limit)]
 
 
-@app.get("/api/cache/stats")
+@protected.get("/cache/stats")
 async def get_cache_stats() -> Dict[str, Any]:
     return db.cache_stats()
 
 
-@app.delete("/api/cache")
+@protected.delete("/cache")
 async def clear_cache() -> Dict[str, Any]:
     cleared = db.clear_cache()
     return {"cleared": cleared}
 
 
 # ---------- Workspaces ----------
-@app.get("/api/workspaces", response_model=List[WorkspaceOut])
+@protected.get("/workspaces", response_model=List[WorkspaceOut])
 async def list_workspaces() -> List[WorkspaceOut]:
     return db.list_workspaces()
 
 
-@app.post("/api/workspaces", response_model=WorkspaceOut)
+@protected.post("/workspaces", response_model=WorkspaceOut)
 async def create_workspace(req: WorkspaceCreate) -> WorkspaceOut:
     return db.create_workspace(name=req.name, description=req.description)
 
 
-@app.post("/api/workspaces/demo", response_model=WorkspaceOut)
+@protected.post("/workspaces/demo", response_model=WorkspaceOut)
 async def create_demo() -> WorkspaceOut:
     return create_demo_workspace()
 
 
-@app.post("/api/workspaces/demo/stream")
+@protected.post("/workspaces/demo/stream")
 async def stream_demo(speed: str = Query(default="normal")) -> StreamingResponse:
     return StreamingResponse(
         run_demo_playback_stream(speed=speed),
@@ -168,7 +274,7 @@ async def stream_demo(speed: str = Query(default="normal")) -> StreamingResponse
     )
 
 
-@app.patch("/api/workspaces/{workspace_id}", response_model=WorkspaceOut)
+@protected.patch("/workspaces/{workspace_id}", response_model=WorkspaceOut)
 async def update_workspace(workspace_id: str, req: WorkspaceUpdate) -> WorkspaceOut:
     ws = db.update_workspace(workspace_id, req.name, req.description)
     if not ws:
@@ -176,7 +282,7 @@ async def update_workspace(workspace_id: str, req: WorkspaceUpdate) -> Workspace
     return ws
 
 
-@app.delete("/api/workspaces/{workspace_id}")
+@protected.delete("/workspaces/{workspace_id}")
 async def delete_workspace(workspace_id: str) -> Dict[str, Any]:
     if not db.delete_workspace(workspace_id):
         raise HTTPException(status_code=404, detail="工作空间不存在")
@@ -184,7 +290,7 @@ async def delete_workspace(workspace_id: str) -> Dict[str, Any]:
 
 
 # ---------- Graph State & Nodes ----------
-@app.get("/api/workspaces/{workspace_id}/graph", response_model=GraphStateOut)
+@protected.get("/workspaces/{workspace_id}/graph", response_model=GraphStateOut)
 async def get_graph(workspace_id: str) -> GraphStateOut:
     ws = _require_workspace(workspace_id)
     nodes = db.list_nodes(workspace_id)
@@ -197,14 +303,14 @@ async def get_graph(workspace_id: str) -> GraphStateOut:
     )
 
 
-@app.delete("/api/workspaces/{workspace_id}/graph")
+@protected.delete("/workspaces/{workspace_id}/graph")
 async def clear_graph(workspace_id: str) -> Dict[str, Any]:
     _require_workspace(workspace_id)
     db.clear_workspace_graph(workspace_id)
     return {"cleared": True}
 
 
-@app.get("/api/workspaces/{workspace_id}/nodes/{node_id}/pivots", response_model=List[PivotOption])
+@protected.get("/workspaces/{workspace_id}/nodes/{node_id}/pivots", response_model=List[PivotOption])
 async def get_node_pivots(workspace_id: str, node_id: str) -> List[PivotOption]:
     _require_workspace(workspace_id)
     node = db.get_node(workspace_id, node_id)
@@ -213,7 +319,7 @@ async def get_node_pivots(workspace_id: str, node_id: str) -> List[PivotOption]:
     return get_pivot_options(node)
 
 
-@app.patch("/api/workspaces/{workspace_id}/nodes/{node_id}", response_model=GraphNodeOut)
+@protected.patch("/workspaces/{workspace_id}/nodes/{node_id}", response_model=GraphNodeOut)
 async def patch_node(workspace_id: str, node_id: str, req: NodeUpdateRequest) -> GraphNodeOut:
     _require_workspace(workspace_id)
     updated = db.update_node(workspace_id, node_id, req.model_dump(exclude_unset=True))
@@ -222,14 +328,14 @@ async def patch_node(workspace_id: str, node_id: str, req: NodeUpdateRequest) ->
     return updated
 
 
-@app.put("/api/workspaces/{workspace_id}/positions")
+@protected.put("/workspaces/{workspace_id}/positions")
 async def save_positions(workspace_id: str, req: NodePositionsBatchRequest) -> Dict[str, Any]:
     _require_workspace(workspace_id)
     count = db.batch_update_positions(workspace_id, [(p.id, p.x, p.y) for p in req.positions])
     return {"updated": count}
 
 
-@app.delete("/api/workspaces/{workspace_id}/nodes/{node_id}")
+@protected.delete("/workspaces/{workspace_id}/nodes/{node_id}")
 async def remove_node(workspace_id: str, node_id: str) -> Dict[str, Any]:
     _require_workspace(workspace_id)
     if not db.delete_node(workspace_id, node_id):
@@ -238,7 +344,7 @@ async def remove_node(workspace_id: str, node_id: str) -> Dict[str, Any]:
 
 
 # ---------- Seeding (Entity / Query / Active URL Probe) ----------
-@app.post("/api/workspaces/{workspace_id}/seed/entity")
+@protected.post("/workspaces/{workspace_id}/seed/entity")
 async def seed_entity(workspace_id: str, req: SeedEntityRequest) -> Dict[str, Any]:
     _require_workspace(workspace_id)
     inferred_type, clean_val = infer_node_type(req.input_value)
@@ -275,7 +381,7 @@ async def seed_entity(workspace_id: str, req: SeedEntityRequest) -> Dict[str, An
     }
 
 
-@app.post("/api/workspaces/{workspace_id}/seed/query", response_model=PivotExecuteResponse)
+@protected.post("/workspaces/{workspace_id}/seed/query", response_model=PivotExecuteResponse)
 async def seed_query(workspace_id: str, req: SeedQueryRequest) -> PivotExecuteResponse:
     _require_workspace(workspace_id)
     final_query = build_filtered_query(req.query, exclude_honeypot=req.exclude_honeypot)
@@ -303,7 +409,7 @@ async def seed_query(workspace_id: str, req: SeedQueryRequest) -> PivotExecuteRe
     )
 
 
-@app.post("/api/workspaces/{workspace_id}/seed/probe")
+@protected.post("/workspaces/{workspace_id}/seed/probe")
 async def seed_probe(workspace_id: str, req: SeedProbeRequest) -> Dict[str, Any]:
     _require_workspace(workspace_id)
     try:
@@ -315,8 +421,8 @@ async def seed_probe(workspace_id: str, req: SeedProbeRequest) -> Dict[str, Any]
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
-# ---------- Pivoting (Preview Guard & Execute) ----------
-@app.post("/api/workspaces/{workspace_id}/pivot/preview", response_model=PivotPreviewResponse)
+# ---------- Pivoting (Preview Guard, Execute & Auto-Pivot SSE) ----------
+@protected.post("/workspaces/{workspace_id}/pivot/preview", response_model=PivotPreviewResponse)
 async def api_preview_pivot(workspace_id: str, req: PivotPreviewRequest) -> PivotPreviewResponse:
     _require_workspace(workspace_id)
     try:
@@ -327,7 +433,7 @@ async def api_preview_pivot(workspace_id: str, req: PivotPreviewRequest) -> Pivo
         raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
 
 
-@app.post("/api/workspaces/{workspace_id}/pivot/execute", response_model=PivotExecuteResponse)
+@protected.post("/workspaces/{workspace_id}/pivot/execute", response_model=PivotExecuteResponse)
 async def api_execute_pivot(workspace_id: str, req: PivotExecuteRequest) -> PivotExecuteResponse:
     _require_workspace(workspace_id)
     try:
@@ -338,7 +444,7 @@ async def api_execute_pivot(workspace_id: str, req: PivotExecuteRequest) -> Pivo
         raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
 
 
-@app.post("/api/workspaces/{workspace_id}/auto-pivot/stream")
+@protected.post("/workspaces/{workspace_id}/auto-pivot/stream")
 async def api_auto_pivot_stream(workspace_id: str, req: AutoPivotRequest) -> StreamingResponse:
     _require_workspace(workspace_id)
     return StreamingResponse(
@@ -353,7 +459,7 @@ async def api_auto_pivot_stream(workspace_id: str, req: AutoPivotRequest) -> Str
 
 
 # ---------- Graph Analysis & Exports ----------
-@app.post("/api/workspaces/{workspace_id}/path", response_model=PathFindResponse)
+@protected.post("/workspaces/{workspace_id}/path", response_model=PathFindResponse)
 async def api_find_path(workspace_id: str, req: PathFindRequest) -> PathFindResponse:
     _require_workspace(workspace_id)
     nodes = db.list_nodes(workspace_id)
@@ -361,7 +467,7 @@ async def api_find_path(workspace_id: str, req: PathFindRequest) -> PathFindResp
     return find_shortest_path(nodes, edges, req.source_id, req.target_id, ignore_noise=req.ignore_noise)
 
 
-@app.get("/api/workspaces/{workspace_id}/export/{fmt}")
+@protected.get("/workspaces/{workspace_id}/export/{fmt}")
 async def api_export(workspace_id: str, fmt: str) -> Response:
     ws = _require_workspace(workspace_id)
     nodes = db.list_nodes(workspace_id)
@@ -391,6 +497,9 @@ async def api_export(workspace_id: str, fmt: str) -> Response:
         )
 
     raise HTTPException(status_code=400, detail=f"不支持的导出格式: {fmt}")
+
+
+app.include_router(protected)
 
 
 # ---------- Serve Built Frontend Assets (Production Single-Server Mode) ----------

@@ -121,6 +121,25 @@ class Database:
                     key TEXT PRIMARY KEY,
                     value TEXT NOT NULL
                 );
+
+                CREATE TABLE IF NOT EXISTS users (
+                    id TEXT PRIMARY KEY,
+                    username TEXT NOT NULL UNIQUE,
+                    password_hash TEXT NOT NULL,
+                    role TEXT NOT NULL DEFAULT 'admin',
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                );
+
+                CREATE TABLE IF NOT EXISTS sessions (
+                    token TEXT PRIMARY KEY,
+                    user_id TEXT NOT NULL,
+                    expires_at TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+                );
+
+                CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
                 """
             )
 
@@ -598,6 +617,84 @@ class Database:
                 }
                 for r in rows
             ]
+
+    # ---------- Users & Sessions ----------
+    def count_users(self) -> int:
+        with self.connect() as conn:
+            return int(conn.execute("SELECT COUNT(*) AS c FROM users").fetchone()["c"])
+
+    def get_user_by_username(self, username: str) -> Optional[Dict[str, Any]]:
+        with self.connect() as conn:
+            row = conn.execute("SELECT * FROM users WHERE username = ?", (username.strip(),)).fetchone()
+            return dict(row) if row else None
+
+    def get_user_by_id(self, user_id: str) -> Optional[Dict[str, Any]]:
+        with self.connect() as conn:
+            row = conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
+            return dict(row) if row else None
+
+    def create_user(self, username: str, password_hash: str, role: str = "admin") -> Dict[str, Any]:
+        uid = f"u_{uuid.uuid4().hex[:10]}"
+        now = utc_now_iso()
+        with self.connect() as conn:
+            conn.execute(
+                "INSERT INTO users(id, username, password_hash, role, created_at, updated_at) VALUES(?, ?, ?, ?, ?, ?)",
+                (uid, username.strip(), password_hash, role, now, now),
+            )
+            row = conn.execute("SELECT * FROM users WHERE id = ?", (uid,)).fetchone()
+            return dict(row)
+
+    def update_user_password(self, user_id: str, new_password_hash: str) -> None:
+        now = utc_now_iso()
+        with self.connect() as conn:
+            conn.execute(
+                "UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?",
+                (new_password_hash, now, user_id),
+            )
+            # Invalidate all existing sessions for security
+            conn.execute("DELETE FROM sessions WHERE user_id = ?", (user_id,))
+
+    def create_session(self, token: str, user_id: str, ttl_days: int = 7) -> str:
+        now_dt = datetime.now(timezone.utc)
+        created = now_dt.strftime("%Y-%m-%dT%H:%M:%SZ")
+        expires = (now_dt + timedelta(days=ttl_days)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        with self.connect() as conn:
+            conn.execute(
+                "INSERT INTO sessions(token, user_id, expires_at, created_at) VALUES(?, ?, ?, ?)",
+                (token, user_id, expires, created),
+            )
+        return expires
+
+    def get_session_user(self, token: str) -> Optional[Dict[str, Any]]:
+        if not token:
+            return None
+        now = utc_now_iso()
+        with self.connect() as conn:
+            row = conn.execute(
+                """
+                SELECT u.id, u.username, u.role, u.created_at, s.expires_at
+                FROM sessions s
+                JOIN users u ON u.id = s.user_id
+                WHERE s.token = ?
+                """,
+                (token,),
+            ).fetchone()
+            if not row:
+                return None
+            if row["expires_at"] < now:
+                conn.execute("DELETE FROM sessions WHERE token = ?", (token,))
+                return None
+            return {
+                "id": row["id"],
+                "username": row["username"],
+                "role": row["role"],
+                "created_at": row["created_at"],
+                "expires_at": row["expires_at"],
+            }
+
+    def delete_session(self, token: str) -> None:
+        with self.connect() as conn:
+            conn.execute("DELETE FROM sessions WHERE token = ?", (token,))
 
 
 db = Database()

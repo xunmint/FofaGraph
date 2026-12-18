@@ -8,6 +8,8 @@ services:
       - FOFA_API_BASE=${FOFA_API_BASE:-https://fofa.info}
       - FOFA_API_KEY=${FOFA_API_KEY:-}
       - FOFAGRAPH_CACHE_TTL_HOURS=${FOFAGRAPH_CACHE_TTL_HOURS:-24}
+      - FOFAGRAPH_ADMIN_USER=${FOFAGRAPH_ADMIN_USER:-admin}
+      - FOFAGRAPH_ADMIN_PASSWORD=${FOFAGRAPH_ADMIN_PASSWORD:-}
     volumes:
       - ./data:/app/data
     restart: unless-stopped

@@ -25,6 +25,9 @@ class Settings:
         self.default_fofa_key: str = os.getenv("FOFA_API_KEY", "").strip()
         self.default_cache_ttl_hours: int = int(os.getenv("FOFAGRAPH_CACHE_TTL_HOURS", "24"))
         self.http_timeout: float = float(os.getenv("FOFAGRAPH_HTTP_TIMEOUT", "20"))
+        self.admin_username: str = os.getenv("FOFAGRAPH_ADMIN_USER", "admin").strip() or "admin"
+        self.admin_password: str = os.getenv("FOFAGRAPH_ADMIN_PASSWORD", "").strip()
+        self.session_ttl_days: int = int(os.getenv("FOFAGRAPH_SESSION_TTL_DAYS", "7"))
         self.frontend_dist_dir: Path = PROJECT_ROOT / "frontend" / "dist"
 
 

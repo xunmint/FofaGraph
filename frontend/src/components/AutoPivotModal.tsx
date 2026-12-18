@@ -16,7 +16,7 @@ import {
   Workflow,
   X,
 } from 'lucide-react';
-import { api } from '../api/client';
+import { api, getAuthHeaders } from '../api/client';
 import { useGraphStore } from '../store/useGraphStore';
 import { ALL_NODE_TYPES, ENTITY_META, type NodeType } from '../types/graph';
 
@@ -250,7 +250,11 @@ export const AutoPivotModal: React.FC = () => {
     try {
       const resp = await fetch(`/api/workspaces/${targetWorkspaceId}/auto-pivot/stream`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+          ...getAuthHeaders(),
+        },
         body: JSON.stringify(payload),
         signal: controller.signal,
       });

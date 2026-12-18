@@ -4,11 +4,15 @@ import {
   ChevronDown,
   Download,
   FolderPlus,
+  Lock,
+  LogOut,
   Plus,
   Settings,
   Trash2,
+  User,
   Workflow,
 } from 'lucide-react';
+import { useAuthStore } from '../store/useAuthStore';
 import { useGraphStore } from '../store/useGraphStore';
 
 export const TopBar: React.FC = () => {
@@ -29,7 +33,9 @@ export const TopBar: React.FC = () => {
     setAuditModalOpen,
   } = useGraphStore();
 
+  const { user, logout, setPasswordModalOpen } = useAuthStore();
   const [wsDropdownOpen, setWsDropdownOpen] = useState(false);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [creatingWs, setCreatingWs] = useState(false);
   const [newWsName, setNewWsName] = useState('');
 
@@ -221,6 +227,57 @@ export const TopBar: React.FC = () => {
         >
           <Settings className="w-3.5 h-3.5" />
         </button>
+
+        {/* User Account Menu */}
+        {user && (
+          <div className="relative ml-0.5">
+            <button
+              onClick={() => setUserMenuOpen((v) => !v)}
+              className="h-7 px-2 rounded-md hover:bg-white/[0.06] text-xs text-zinc-300 hover:text-white flex items-center gap-1.5 transition"
+              title={`当前账户：${user.username}`}
+            >
+              <span className="w-5 h-5 rounded-full bg-white/[0.1] border border-white/[0.12] text-[10px] font-semibold text-zinc-100 flex items-center justify-center uppercase">
+                {user.username.slice(0, 1)}
+              </span>
+              <span className="hidden xl:inline max-w-[80px] truncate">{user.username}</span>
+            </button>
+
+            {userMenuOpen && (
+              <>
+                <div className="fixed inset-0 z-40" onClick={() => setUserMenuOpen(false)} />
+                <div className="absolute right-0 mt-1.5 w-44 bg-[#121216] border border-white/[0.1] rounded-xl shadow-2xl z-50 overflow-hidden py-1">
+                  <div className="px-3 py-2 border-b border-white/[0.07]">
+                    <div className="flex items-center gap-1.5 text-xs font-medium text-zinc-100 truncate">
+                      <User className="w-3 h-3 text-zinc-400 shrink-0" />
+                      <span className="truncate">{user.username}</span>
+                    </div>
+                    <div className="text-[10px] text-zinc-500 mt-0.5">管理员账户</div>
+                  </div>
+                  <button
+                    onClick={() => {
+                      setUserMenuOpen(false);
+                      setPasswordModalOpen(true);
+                    }}
+                    className="w-full px-3 py-1.5 text-left text-xs text-zinc-300 hover:text-white hover:bg-white/[0.06] flex items-center gap-2 transition"
+                  >
+                    <Lock className="w-3.5 h-3.5 text-zinc-400" />
+                    修改密码
+                  </button>
+                  <button
+                    onClick={() => {
+                      setUserMenuOpen(false);
+                      logout();
+                    }}
+                    className="w-full px-3 py-1.5 text-left text-xs text-rose-400 hover:text-rose-300 hover:bg-rose-500/10 flex items-center gap-2 transition"
+                  >
+                    <LogOut className="w-3.5 h-3.5" />
+                    退出登录
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        )}
       </div>
     </header>
   );
