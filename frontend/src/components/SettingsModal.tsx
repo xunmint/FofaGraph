@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { CheckCircle2, KeyRound, Loader2, Save, Server, X } from 'lucide-react';
 import { api } from '../api/client';
+import { useT } from '../i18n';
 import { useGraphStore } from '../store/useGraphStore';
 
 export const SettingsModal: React.FC = () => {
+  const { t } = useT();
   const {
     settingsModalOpen,
     setSettingsModalOpen,
@@ -76,7 +78,7 @@ export const SettingsModal: React.FC = () => {
         <div className="px-5 py-4 border-b border-white/[0.07] flex items-center justify-between">
           <div className="flex items-center gap-2">
             <KeyRound className="w-4 h-4 text-zinc-300" />
-            <h3 className="text-sm font-semibold text-zinc-100">FOFA API 与缓存设置</h3>
+            <h3 className="text-sm font-semibold text-zinc-100">{t('settingsTitle')}</h3>
           </div>
           <button
             onClick={() => setSettingsModalOpen(false)}
@@ -99,7 +101,7 @@ export const SettingsModal: React.FC = () => {
               className="w-full h-9 bg-zinc-950 border border-white/[0.1] rounded-lg px-3 text-xs font-mono text-zinc-100 focus:outline-none focus:border-zinc-500 transition"
             />
             <p className="text-[11px] text-zinc-500 mt-1">
-              默认官方地址为 <code className="text-zinc-300">https://fofa.info</code>
+              {t('apiBaseHint')} <code className="text-zinc-300">https://fofa.info</code>
             </p>
           </div>
 
@@ -116,17 +118,15 @@ export const SettingsModal: React.FC = () => {
               type="password"
               value={apiKey}
               onChange={(e) => setApiKey(e.target.value)}
-              placeholder={settings?.fofa_api_key_configured ? '留空表示保持当前 Key 不变' : '填入你的 FOFA API Key'}
+              placeholder={settings?.fofa_api_key_configured ? t('apiKeyPlaceholderKeep') : t('apiKeyPlaceholderNew')}
               className="w-full h-9 bg-zinc-950 border border-white/[0.1] rounded-lg px-3 text-xs font-mono text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-zinc-500 transition"
             />
-            <p className="text-[11px] text-zinc-500 mt-1">
-              密钥仅保存在本地 SQLite 数据库中，绝不上传至任何第三方服务器。
-            </p>
+            <p className="text-[11px] text-zinc-500 mt-1">{t('apiKeyLocalHint')}</p>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-[11px] text-zinc-400 mb-1.5">本地缓存有效期 (小时)</label>
+              <label className="block text-[11px] text-zinc-400 mb-1.5">{t('cacheTtlLabel')}</label>
               <input
                 type="number"
                 min={0}
@@ -137,7 +137,7 @@ export const SettingsModal: React.FC = () => {
               />
             </div>
             <div>
-              <label className="block text-[11px] text-zinc-400 mb-1.5">默认单次拓线拉取条数</label>
+              <label className="block text-[11px] text-zinc-400 mb-1.5">{t('defaultSizeLabel')}</label>
               <input
                 type="number"
                 min={10}
@@ -154,13 +154,13 @@ export const SettingsModal: React.FC = () => {
             <div className="p-3 rounded-xl bg-emerald-500/[0.08] border border-emerald-500/25 text-xs space-y-1">
               <div className="flex items-center gap-1.5 text-emerald-300 font-medium">
                 <CheckCircle2 className="w-3.5 h-3.5" />
-                <span>FOFA 账号连通正常</span>
+                <span>{t('accountConnected')}</span>
               </div>
               <div className="grid grid-cols-2 gap-1.5 text-[11px] text-zinc-300 pt-1 font-mono">
-                <div>用户：{account.username || account.email || '-'}</div>
-                <div>会员等级：VIP {account.vip_level ?? (account.isvip ? '是' : '普通')}</div>
-                {typeof account.fofa_point === 'number' && <div>F 点余额：{account.fofa_point}</div>}
-                {typeof account.remain_api_query === 'number' && <div>剩余查询次数：{account.remain_api_query}</div>}
+                <div>{t('accountUser')}: {account.username || account.email || '-'}</div>
+                <div>{t('accountVip')}: VIP {account.vip_level ?? (account.isvip ? '✓' : '-')}</div>
+                {typeof account.fofa_point === 'number' && <div>{t('accountFpoint')}: {account.fofa_point}</div>}
+                {typeof account.remain_api_query === 'number' && <div>{t('accountRemainQuery')}: {account.remain_api_query}</div>}
               </div>
             </div>
           )}
@@ -179,7 +179,7 @@ export const SettingsModal: React.FC = () => {
               className="h-8 px-3 rounded-lg bg-white/[0.05] hover:bg-white/[0.09] border border-white/[0.08] text-xs text-zinc-200 flex items-center gap-1.5 transition"
             >
               {testing && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-              测试连接 (/info/my)
+              {t('testConnection')}
             </button>
 
             <div className="flex gap-2">
@@ -188,7 +188,7 @@ export const SettingsModal: React.FC = () => {
                 onClick={() => setSettingsModalOpen(false)}
                 className="h-8 px-3.5 rounded-lg text-xs text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.06] transition"
               >
-                关闭
+                {t('close')}
               </button>
               <button
                 type="submit"
@@ -196,7 +196,7 @@ export const SettingsModal: React.FC = () => {
                 className="h-8 px-4 rounded-lg bg-zinc-100 hover:bg-white text-zinc-950 font-medium text-xs flex items-center gap-1.5 transition"
               >
                 {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
-                保存配置
+                {t('saveConfig')}
               </button>
             </div>
           </div>

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Copy, Download, FileCode2, FileImage, FileJson, FileText, Loader2, X } from 'lucide-react';
 import { api } from '../api/client';
+import { useT } from '../i18n';
 import { useGraphStore } from '../store/useGraphStore';
 
 function triggerDownload(filename: string, content: string, mime: string) {
@@ -16,6 +17,7 @@ function triggerDownload(filename: string, content: string, mime: string) {
 }
 
 export const ExportModal: React.FC = () => {
+  const { t } = useT();
   const {
     exportModalOpen,
     setExportModalOpen,
@@ -85,7 +87,7 @@ export const ExportModal: React.FC = () => {
         <div className="px-5 py-4 border-b border-slate-800 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Download className="w-4 h-4 text-cyan-400" />
-            <h3 className="text-sm font-semibold text-white">导出关联图谱与溯源分析报告</h3>
+            <h3 className="text-sm font-semibold text-white">{t('exportTitle')}</h3>
           </div>
           <button
             onClick={() => setExportModalOpen(false)}
@@ -102,8 +104,8 @@ export const ExportModal: React.FC = () => {
               className="p-3 rounded-xl bg-surface hover:bg-slate-800 border border-slate-700/80 hover:border-cyan-500/50 text-left transition"
             >
               <FileImage className="w-5 h-5 text-cyan-400 mb-1.5" />
-              <div className="text-xs font-semibold text-slate-100">高清图谱 PNG</div>
-              <div className="text-[10px] text-slate-400 mt-0.5">导出全图视图图像</div>
+              <div className="text-xs font-semibold text-slate-100">{t('exportPng')}</div>
+              <div className="text-[10px] text-slate-400 mt-0.5">{t('exportPngDesc')}</div>
             </button>
 
             <button
@@ -111,8 +113,8 @@ export const ExportModal: React.FC = () => {
               className="p-3 rounded-xl bg-surface hover:bg-slate-800 border border-slate-700/80 hover:border-cyan-500/50 text-left transition"
             >
               <FileText className="w-5 h-5 text-emerald-400 mb-1.5" />
-              <div className="text-xs font-semibold text-slate-100">Markdown 报告</div>
-              <div className="text-[10px] text-slate-400 mt-0.5">含资产表、枢纽与笔记</div>
+              <div className="text-xs font-semibold text-slate-100">{t('exportMd')}</div>
+              <div className="text-[10px] text-slate-400 mt-0.5">{t('exportMdDesc')}</div>
             </button>
 
             <button
@@ -120,8 +122,8 @@ export const ExportModal: React.FC = () => {
               className="p-3 rounded-xl bg-surface hover:bg-slate-800 border border-slate-700/80 hover:border-cyan-500/50 text-left transition"
             >
               <FileCode2 className="w-5 h-5 text-amber-400 mb-1.5" />
-              <div className="text-xs font-semibold text-slate-100">GraphML XML</div>
-              <div className="text-[10px] text-slate-400 mt-0.5">兼容 Gephi / Maltego</div>
+              <div className="text-xs font-semibold text-slate-100">{t('exportGraphml')}</div>
+              <div className="text-[10px] text-slate-400 mt-0.5">{t('exportGraphmlDesc')}</div>
             </button>
 
             <button
@@ -129,30 +131,30 @@ export const ExportModal: React.FC = () => {
               className="p-3 rounded-xl bg-surface hover:bg-slate-800 border border-slate-700/80 hover:border-cyan-500/50 text-left transition"
             >
               <FileJson className="w-5 h-5 text-violet-400 mb-1.5" />
-              <div className="text-xs font-semibold text-slate-100">完整 JSON 包</div>
-              <div className="text-[10px] text-slate-400 mt-0.5">节点/边/统计全量数据</div>
+              <div className="text-xs font-semibold text-slate-100">{t('exportJson')}</div>
+              <div className="text-[10px] text-slate-400 mt-0.5">{t('exportJsonDesc')}</div>
             </button>
           </div>
 
           <div>
             <div className="flex items-center justify-between mb-1.5">
-              <span className="text-xs font-semibold text-slate-300">Markdown 溯源报告实时预览</span>
+              <span className="text-xs font-semibold text-slate-300">{t('mdPreviewTitle')}</span>
               <button
                 onClick={() => {
                   navigator.clipboard.writeText(mdPreview);
-                  notify('info', '已复制 Markdown 报告内容');
+                  notify('info', 'Copied');
                 }}
                 className="text-xs text-cyan-400 hover:text-cyan-300 flex items-center gap-1"
               >
                 <Copy className="w-3 h-3" />
-                复制全文
+                {t('copyAll')}
               </button>
             </div>
             <div className="bg-slate-950 border border-slate-800 rounded-xl p-4 h-72 overflow-y-auto font-mono text-[11px] text-slate-300 whitespace-pre-wrap leading-relaxed">
               {loadingMd ? (
                 <div className="flex items-center gap-2 text-slate-400">
                   <Loader2 className="w-4 h-4 animate-spin text-cyan-400" />
-                  正在生成报告…
+                  {t('generatingReport')}
                 </div>
               ) : (
                 mdPreview

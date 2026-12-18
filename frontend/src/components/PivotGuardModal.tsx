@@ -9,10 +9,12 @@ import {
   X,
 } from 'lucide-react';
 import { api } from '../api/client';
+import { useT } from '../i18n';
 import { useGraphStore } from '../store/useGraphStore';
 import type { PivotPreviewResponse } from '../types/graph';
 
 export const PivotGuardModal: React.FC = () => {
+  const { t } = useT();
   const {
     pivotModal,
     closePivotModal,
@@ -126,9 +128,9 @@ export const PivotGuardModal: React.FC = () => {
               <Compass className="w-4 h-4 text-cyan-400" />
             </div>
             <div>
-              <h3 className="text-sm font-semibold text-white">防爆预检与拓线执行</h3>
+              <h3 className="text-sm font-semibold text-white">{t('pivotGuardTitle')}</h3>
               <p className="text-xs text-slate-400">
-                {option.title} · 目标: <span className="font-mono text-cyan-300">{node.value}</span>
+                {option.title} · {t('pivotTarget')}: <span className="font-mono text-cyan-300">{node.value}</span>
               </p>
             </div>
           </div>
@@ -141,21 +143,21 @@ export const PivotGuardModal: React.FC = () => {
           {/* Preview Risk Banner */}
           <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-4">
             <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-semibold text-slate-300">预估命中规模与风险评估</span>
+              <span className="text-xs font-semibold text-slate-300">{t('previewSection')}</span>
               <button
                 onClick={fetchPreview}
                 disabled={loadingPreview}
                 className="text-xs text-cyan-400 hover:text-cyan-300 flex items-center gap-1"
               >
                 <RefreshCw className={`w-3 h-3 ${loadingPreview ? 'animate-spin' : ''}`} />
-                重新预检
+                {t('recheck')}
               </button>
             </div>
 
             {loadingPreview ? (
               <div className="py-4 flex items-center gap-2 text-xs text-slate-400">
                 <Loader2 className="w-4 h-4 animate-spin text-cyan-400" />
-                正在调用 FOFA 聚合统计接口 (/v1/search/stats) 评估结果规模…
+                {t('previewLoading')}
               </div>
             ) : previewErr ? (
               <div className="p-3 rounded-lg bg-rose-500/10 border border-rose-500/30 text-xs text-rose-300">
@@ -181,12 +183,12 @@ export const PivotGuardModal: React.FC = () => {
                   )}
                   <div>
                     <div className="font-semibold">
-                      预估命中：{preview.estimated_total.toLocaleString()} 条
-                      {preview.cached ? ' (缓存)' : ''}
+                      {t('estimatedHits', { count: preview.estimated_total.toLocaleString() })}
+                      {preview.cached ? ` ${t('cachedTag')}` : ''}
                     </div>
                     <div className="mt-0.5 opacity-90">{preview.risk_message}</div>
                     {preview.noise_warning && (
-                      <div className="mt-1 text-amber-300">节点警告：{preview.noise_warning}</div>
+                      <div className="mt-1 text-amber-300">{t('nodeWarningPrefix')}{preview.noise_warning}</div>
                     )}
                   </div>
                 </div>
@@ -201,7 +203,7 @@ export const PivotGuardModal: React.FC = () => {
                   <div className="grid grid-cols-2 gap-3 text-[11px]">
                     {preview.top_countries.length > 0 && (
                       <div className="bg-slate-900/70 rounded-lg p-2.5 border border-slate-800">
-                        <div className="text-slate-400 font-semibold mb-1.5">Top 国家/地区</div>
+                        <div className="text-slate-400 font-semibold mb-1.5">{t('topCountries')}</div>
                         <div className="space-y-1">
                           {preview.top_countries.slice(0, 4).map((c) => (
                             <div key={c.name} className="flex justify-between">
@@ -214,7 +216,7 @@ export const PivotGuardModal: React.FC = () => {
                     )}
                     {preview.top_ports.length > 0 && (
                       <div className="bg-slate-900/70 rounded-lg p-2.5 border border-slate-800">
-                        <div className="text-slate-400 font-semibold mb-1.5">Top 开放端口</div>
+                        <div className="text-slate-400 font-semibold mb-1.5">{t('topPorts')}</div>
                         <div className="space-y-1">
                           {preview.top_ports.slice(0, 4).map((p) => (
                             <div key={p.name} className="flex justify-between">
@@ -237,7 +239,7 @@ export const PivotGuardModal: React.FC = () => {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs text-slate-300 mb-1">
-                    最大拉取条数：<span className="font-mono text-cyan-300 font-semibold">{size}</span>
+                    {t('maxFetchCount')}: <span className="font-mono text-cyan-300 font-semibold">{size}</span>
                   </label>
                   <input
                     type="range"
@@ -249,29 +251,29 @@ export const PivotGuardModal: React.FC = () => {
                     className="w-full accent-cyan-400"
                   />
                   <div className="flex justify-between text-[10px] text-slate-500">
-                    <span>10 (省F点)</span>
+                    <span>{t('saveFpoint')}</span>
                     <span>100</span>
                     <span>500</span>
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-xs text-slate-300 mb-1">限定国家代码（可选）</label>
+                  <label className="block text-xs text-slate-300 mb-1">{t('countryOptional')}</label>
                   <input
                     value={country}
                     onChange={(e) => setCountry(e.target.value)}
-                    placeholder="如 CN / US / SG"
+                    placeholder={t('countryPlaceholder')}
                     className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-cyan-500"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs text-slate-300 mb-1">追加 FOFA 过滤语法（可选）</label>
+                <label className="block text-xs text-slate-300 mb-1">{t('extraFilterLabel')}</label>
                 <input
                   value={extraFilter}
                   onChange={(e) => setExtraFilter(e.target.value)}
-                  placeholder='例如: after="2025-01-01" && port!="80"'
+                  placeholder={t('extraFilterPlaceholder')}
                   className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-xs font-mono text-slate-100 focus:outline-none focus:border-cyan-500"
                 />
               </div>
@@ -284,7 +286,7 @@ export const PivotGuardModal: React.FC = () => {
                     onChange={(e) => setExcludeHoneypot(e.target.checked)}
                     className="accent-cyan-500"
                   />
-                  排除蜜罐
+                  {t('excludeHoneypot')}
                 </label>
                 <label className="flex items-center gap-1.5 cursor-pointer">
                   <input
@@ -293,7 +295,7 @@ export const PivotGuardModal: React.FC = () => {
                     onChange={(e) => setStatus200Only(e.target.checked)}
                     className="accent-cyan-500"
                   />
-                  仅 HTTP 200
+                  {t('onlyHttp200')}
                 </label>
                 <label className="flex items-center gap-1.5 cursor-pointer">
                   <input
@@ -302,7 +304,7 @@ export const PivotGuardModal: React.FC = () => {
                     onChange={(e) => setFull(e.target.checked)}
                     className="accent-cyan-500"
                   />
-                  搜索全量历史 (full=true)
+                  {t('searchFullHistory')}
                 </label>
                 <label className="flex items-center gap-1.5 cursor-pointer">
                   <input
@@ -311,7 +313,7 @@ export const PivotGuardModal: React.FC = () => {
                     onChange={(e) => setUseNext(e.target.checked)}
                     className="accent-cyan-500"
                   />
-                  使用 /search/next 游标分页
+                  {t('useNextCursor')}
                 </label>
               </div>
             </div>
@@ -324,7 +326,7 @@ export const PivotGuardModal: React.FC = () => {
               onChange={(e) => setForceRefresh(e.target.checked)}
               className="accent-cyan-500"
             />
-            强制实时查询（跳过本地 SQLite 缓存）
+            {t('forceRefresh')}
           </label>
         </div>
 
@@ -334,7 +336,7 @@ export const PivotGuardModal: React.FC = () => {
             onClick={closePivotModal}
             className="px-4 py-2 rounded-lg text-xs text-slate-300 hover:bg-slate-800 transition"
           >
-            取消
+            {t('cancel')}
           </button>
           <button
             onClick={handleExecute}
@@ -342,7 +344,7 @@ export const PivotGuardModal: React.FC = () => {
             className="flex items-center gap-2 px-5 py-2 rounded-lg bg-cyan-500 hover:bg-cyan-400 disabled:opacity-50 text-slate-950 font-semibold text-xs shadow-lg shadow-cyan-500/20 transition"
           >
             {executing && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-            <span>{executing ? '正在拉取并构建关联…' : '确认展开到画布'}</span>
+            <span>{executing ? t('executingPivot') : t('confirmPivot')}</span>
           </button>
         </div>
       </div>

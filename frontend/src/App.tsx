@@ -14,10 +14,12 @@ import { PivotGuardModal } from './components/PivotGuardModal';
 import { SeedModal } from './components/SeedModal';
 import { SettingsModal } from './components/SettingsModal';
 import { TopBar } from './components/TopBar';
+import { useT } from './i18n';
 import { useAuthStore } from './store/useAuthStore';
 import { useGraphStore } from './store/useGraphStore';
 
 export const App: React.FC = () => {
+  const { t } = useT();
   const { checking, user, checkAuth } = useAuthStore();
   const { initApp, toasts, dismissToast } = useGraphStore();
 
@@ -35,7 +37,7 @@ export const App: React.FC = () => {
     return (
       <div className="h-screen w-screen bg-canvas flex items-center justify-center text-zinc-400 gap-2 text-xs">
         <Loader2 className="w-4 h-4 animate-spin text-zinc-300" />
-        <span>正在验证会话…</span>
+        <span>{t('checkingSession')}</span>
       </div>
     );
   }

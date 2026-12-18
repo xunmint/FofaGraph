@@ -1,10 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { Activity, Database, Loader2, Trash2, X } from 'lucide-react';
 import { api } from '../api/client';
+import { useT } from '../i18n';
 import { useGraphStore } from '../store/useGraphStore';
 import type { AuditLog } from '../types/graph';
 
 export const AuditModal: React.FC = () => {
+  const { t } = useT();
   const { auditModalOpen, setAuditModalOpen, notify } = useGraphStore();
   const [logs, setLogs] = useState<AuditLog[]>([]);
   const [cacheStats, setCacheStats] = useState<{ total_entries: number; valid_entries: number } | null>(null);
@@ -46,7 +48,7 @@ export const AuditModal: React.FC = () => {
         <div className="px-5 py-4 border-b border-slate-800 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Activity className="w-4 h-4 text-cyan-400" />
-            <h3 className="text-sm font-semibold text-white">FOFA API 审计日志与本地缓存管理</h3>
+            <h3 className="text-sm font-semibold text-white">{t('auditTitle')}</h3>
           </div>
           <button
             onClick={() => setAuditModalOpen(false)}
@@ -60,8 +62,9 @@ export const AuditModal: React.FC = () => {
           <div className="flex items-center gap-2 text-slate-300">
             <Database className="w-4 h-4 text-emerald-400" />
             <span>
-              有效本地缓存：<strong className="text-emerald-300 font-mono">{cacheStats?.valid_entries ?? 0}</strong> 条
-              （命中缓存的拓线查询将消耗 0 F 点）
+              {t('validCachePrefix')}
+              <strong className="text-emerald-300 font-mono">{cacheStats?.valid_entries ?? 0}</strong>
+              {t('validCacheSuffix')}
             </span>
           </div>
           <button
@@ -69,7 +72,7 @@ export const AuditModal: React.FC = () => {
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-300 text-xs"
           >
             <Trash2 className="w-3.5 h-3.5" />
-            清空缓存
+            {t('clearCache')}
           </button>
         </div>
 
@@ -77,20 +80,20 @@ export const AuditModal: React.FC = () => {
           {loading ? (
             <div className="py-12 flex items-center justify-center gap-2 text-xs text-slate-400">
               <Loader2 className="w-4 h-4 animate-spin text-cyan-400" />
-              正在加载审计记录…
+              {t('loadingAudit')}
             </div>
           ) : logs.length === 0 ? (
-            <div className="py-12 text-center text-xs text-slate-500">暂无 API 调用记录</div>
+            <div className="py-12 text-center text-xs text-slate-500">{t('noAuditLogs')}</div>
           ) : (
             <table className="w-full text-left text-xs border-collapse">
               <thead>
                 <tr className="border-b border-slate-800 text-slate-400">
-                  <th className="py-2 px-2">时间</th>
-                  <th className="py-2 px-2">端点</th>
-                  <th className="py-2 px-2">查询语句</th>
-                  <th className="py-2 px-2 text-right">返回量</th>
-                  <th className="py-2 px-2 text-center">来源</th>
-                  <th className="py-2 px-2 text-right">耗时</th>
+                  <th className="py-2 px-2">{t('colTime')}</th>
+                  <th className="py-2 px-2">{t('colEndpoint')}</th>
+                  <th className="py-2 px-2">{t('colQuery')}</th>
+                  <th className="py-2 px-2 text-right">{t('colCount')}</th>
+                  <th className="py-2 px-2 text-center">{t('colSource')}</th>
+                  <th className="py-2 px-2 text-right">{t('colDuration')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800/60 font-mono text-[11px]">
@@ -107,11 +110,11 @@ export const AuditModal: React.FC = () => {
                     <td className="py-2 px-2 text-right text-slate-300">{row.result_count}</td>
                     <td className="py-2 px-2 text-center">
                       {row.error_msg ? (
-                        <span className="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300">失败</span>
+                        <span className="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300">{t('statusFailed')}</span>
                       ) : row.cached ? (
-                        <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300">缓存</span>
+                        <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300">{t('statusCached')}</span>
                       ) : (
-                        <span className="px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300">实时</span>
+                        <span className="px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300">{t('statusLive')}</span>
                       )}
                     </td>
                     <td className="py-2 px-2 text-right text-slate-400">{row.duration_ms}ms</td>

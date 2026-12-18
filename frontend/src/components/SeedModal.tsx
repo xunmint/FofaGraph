@@ -1,12 +1,14 @@
 import React, { useState } from 'react';
 import { Globe, Loader2, Radar, Search, Terminal, X } from 'lucide-react';
 import { api } from '../api/client';
+import { useT } from '../i18n';
 import { useGraphStore } from '../store/useGraphStore';
-import { ALL_NODE_TYPES, ENTITY_META, type NodeType } from '../types/graph';
+import { ALL_NODE_TYPES, type NodeType } from '../types/graph';
 
 type SeedTab = 'entity' | 'probe' | 'query';
 
 export const SeedModal: React.FC = () => {
+  const { t, entityLabel } = useT();
   const {
     seedModalOpen,
     setSeedModalOpen,
@@ -110,7 +112,7 @@ export const SeedModal: React.FC = () => {
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
       <div className="w-full max-w-lg bg-panel border border-slate-700 rounded-2xl shadow-2xl overflow-hidden">
         <div className="px-5 py-4 border-b border-slate-800 flex items-center justify-between">
-          <div className="text-sm font-semibold text-white">新增溯源起点（Seed）</div>
+          <div className="text-sm font-semibold text-white">{t('seedModalTitle')}</div>
           <button
             onClick={() => setSeedModalOpen(false)}
             className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800"
@@ -131,7 +133,7 @@ export const SeedModal: React.FC = () => {
             }`}
           >
             <Search className="w-3.5 h-3.5" />
-            智能实体
+            {t('tabEntity')}
           </button>
           <button
             type="button"
@@ -143,7 +145,7 @@ export const SeedModal: React.FC = () => {
             }`}
           >
             <Radar className="w-3.5 h-3.5" />
-            URL 主动探针
+            {t('tabProbe')}
           </button>
           <button
             type="button"
@@ -155,7 +157,7 @@ export const SeedModal: React.FC = () => {
             }`}
           >
             <Terminal className="w-3.5 h-3.5" />
-            FOFA 语法
+            {t('tabQuery')}
           </button>
         </div>
 
@@ -163,37 +165,35 @@ export const SeedModal: React.FC = () => {
           {tab === 'entity' && (
             <>
               <div>
-                <label className="block text-xs text-slate-300 mb-1.5">
-                  输入 IP、域名、备案号、Icon Hash、JARM 或 ASN
-                </label>
+                <label className="block text-xs text-slate-300 mb-1.5">{t('entityLabel')}</label>
                 <input
                   autoFocus
                   value={entityInput}
                   onChange={(e) => setEntityInput(e.target.value)}
-                  placeholder="例如：1.1.1.1 / example.com / 京ICP备... / -1482930174 / AS13335"
+                  placeholder={t('entityPlaceholder')}
                   className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs font-mono text-slate-100 focus:outline-none focus:border-cyan-500"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs text-slate-300 mb-1">实体类型（默认自动识别）</label>
+                  <label className="block text-xs text-slate-300 mb-1">{t('entityTypeLabel')}</label>
                   <select
                     value={nodeType}
                     onChange={(e) => setNodeType(e.target.value as NodeType | '')}
                     className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-slate-200 focus:outline-none focus:border-cyan-500"
                   >
-                    <option value="">自动推断类型</option>
-                    {ALL_NODE_TYPES.map((t) => (
-                      <option key={t} value={t}>
-                        {ENTITY_META[t].label} ({t})
+                    <option value="">{t('autoInferType')}</option>
+                    {ALL_NODE_TYPES.map((tp) => (
+                      <option key={tp} value={tp}>
+                        {entityLabel(tp)} ({tp})
                       </option>
                     ))}
                   </select>
                 </div>
 
                 <div>
-                  <label className="block text-xs text-slate-300 mb-1">初始展开条数</label>
+                  <label className="block text-xs text-slate-300 mb-1">{t('initialExpandSize')}</label>
                   <input
                     type="number"
                     min={10}
@@ -213,7 +213,7 @@ export const SeedModal: React.FC = () => {
                     onChange={(e) => setAutoExpand(e.target.checked)}
                     className="accent-cyan-500"
                   />
-                  加入画布后立即向 FOFA 展开第一层
+                  {t('autoExpandFirstHop')}
                 </label>
                 <label className="flex items-center gap-1.5 cursor-pointer">
                   <input
@@ -222,7 +222,7 @@ export const SeedModal: React.FC = () => {
                     onChange={(e) => setExcludeHoneypot(e.target.checked)}
                     className="accent-cyan-500"
                   />
-                  排除蜜罐
+                  {t('excludeHoneypot')}
                 </label>
               </div>
             </>
@@ -232,12 +232,10 @@ export const SeedModal: React.FC = () => {
             <div className="space-y-3">
               <div className="p-3 rounded-xl bg-cyan-500/10 border border-cyan-500/30 text-xs text-cyan-200 flex items-start gap-2">
                 <Globe className="w-4 h-4 text-cyan-400 shrink-0 mt-0.5" />
-                <div>
-                  直接访问目标站点，自动提取 <strong>DNS 解析 IP</strong>、<strong>Favicon 图标并计算 FOFA MurmurHash3 icon_hash</strong> 及 <strong>TLS 证书字段（CN / Org / SN）</strong>，在画布构建特征起点簇，再右键向 FOFA 全网扩线。
-                </div>
+                <div>{t('probeDesc')}</div>
               </div>
               <div>
-                <label className="block text-xs text-slate-300 mb-1.5">目标 URL</label>
+                <label className="block text-xs text-slate-300 mb-1.5">{t('targetUrl')}</label>
                 <input
                   autoFocus
                   value={probeUrl}
@@ -252,13 +250,13 @@ export const SeedModal: React.FC = () => {
           {tab === 'query' && (
             <div className="space-y-3">
               <div>
-                <label className="block text-xs text-slate-300 mb-1.5">标准 FOFA 查询语法</label>
+                <label className="block text-xs text-slate-300 mb-1.5">{t('fofaQueryLabel')}</label>
                 <textarea
                   autoFocus
                   rows={3}
                   value={fofaQuery}
                   onChange={(e) => setFofaQuery(e.target.value)}
-                  placeholder='例如: cert.subject.org="Example Corp" && status_code="200"'
+                  placeholder={t('fofaQueryPlaceholder')}
                   className="w-full bg-slate-950 border border-slate-700 rounded-lg p-3 text-xs font-mono text-cyan-200 focus:outline-none focus:border-cyan-500"
                 />
               </div>
@@ -271,7 +269,7 @@ export const SeedModal: React.FC = () => {
                       onChange={(e) => setExcludeHoneypot(e.target.checked)}
                       className="accent-cyan-500"
                     />
-                    排除蜜罐
+                    {t('excludeHoneypot')}
                   </label>
                   <label className="flex items-center gap-1.5 cursor-pointer">
                     <input
@@ -280,11 +278,11 @@ export const SeedModal: React.FC = () => {
                       onChange={(e) => setUseNext(e.target.checked)}
                       className="accent-cyan-500"
                     />
-                    /search/next 游标拉取
+                    {t('nextCursorFetch')}
                   </label>
                 </div>
                 <div className="flex items-center gap-2 text-xs text-slate-300">
-                  <span>条数:</span>
+                  <span>{t('countLabel')}</span>
                   <input
                     type="number"
                     min={10}
@@ -306,7 +304,7 @@ export const SeedModal: React.FC = () => {
                 onChange={(e) => setCreateNewWs(e.target.checked)}
                 className="accent-cyan-500"
               />
-              新建独立项目空间（不与当前画布已有 {nodes.length} 个实体混合）
+              {t('newWsOption', { count: nodes.length })}
             </label>
           )}
 
@@ -316,7 +314,7 @@ export const SeedModal: React.FC = () => {
               onClick={() => setSeedModalOpen(false)}
               className="px-4 py-2 rounded-lg text-xs text-slate-300 hover:bg-slate-800"
             >
-              取消
+              {t('cancel')}
             </button>
             <button
               type="submit"
@@ -324,7 +322,7 @@ export const SeedModal: React.FC = () => {
               className="flex items-center gap-2 px-5 py-2 rounded-lg bg-cyan-500 hover:bg-cyan-400 disabled:opacity-50 text-slate-950 font-semibold text-xs shadow-lg shadow-cyan-500/20"
             >
               {submitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-              <span>{submitting ? '正在处理…' : '添加到画布'}</span>
+              <span>{submitting ? t('processing') : t('addToCanvas')}</span>
             </button>
           </div>
         </form>

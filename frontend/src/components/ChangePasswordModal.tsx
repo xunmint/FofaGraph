@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
 import { Loader2, Lock, X } from 'lucide-react';
+import { useT } from '../i18n';
 import { useAuthStore } from '../store/useAuthStore';
 import { useGraphStore } from '../store/useGraphStore';
 
 export const ChangePasswordModal: React.FC = () => {
+  const { t } = useT();
   const { passwordModalOpen, setPasswordModalOpen, changePassword } = useAuthStore();
   const { notify } = useGraphStore();
 
@@ -27,20 +29,20 @@ export const ChangePasswordModal: React.FC = () => {
     e.preventDefault();
     setError('');
     if (newPassword.length < 6) {
-      setError('新密码长度至少 6 位字符');
+      setError(t('errNewPassShort'));
       return;
     }
     if (newPassword !== confirmPassword) {
-      setError('两次输入的新密码不一致');
+      setError(t('errNewPassMismatch'));
       return;
     }
     setSubmitting(true);
     try {
       await changePassword(currentPassword, newPassword);
-      notify('success', '账户密码已更新，其余设备会话已自动失效');
+      notify('success', t('passUpdatedToast'));
       handleClose();
     } catch (err: any) {
-      setError(err?.message || '修改密码失败');
+      setError(err?.message || t('errLoginFailed'));
     } finally {
       setSubmitting(false);
     }
@@ -52,7 +54,7 @@ export const ChangePasswordModal: React.FC = () => {
         <div className="px-5 py-4 border-b border-white/[0.07] flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Lock className="w-4 h-4 text-zinc-300" />
-            <h3 className="text-sm font-semibold text-zinc-100">修改登录密码</h3>
+            <h3 className="text-sm font-semibold text-zinc-100">{t('changePassTitle')}</h3>
           </div>
           <button
             onClick={handleClose}
@@ -64,7 +66,7 @@ export const ChangePasswordModal: React.FC = () => {
 
         <form onSubmit={handleSubmit} className="p-5 space-y-3.5">
           <div>
-            <label className="block text-[11px] text-zinc-400 mb-1.5">当前密码</label>
+            <label className="block text-[11px] text-zinc-400 mb-1.5">{t('currentPass')}</label>
             <input
               type="password"
               autoFocus
@@ -75,7 +77,7 @@ export const ChangePasswordModal: React.FC = () => {
           </div>
 
           <div>
-            <label className="block text-[11px] text-zinc-400 mb-1.5">新密码（至少 6 位）</label>
+            <label className="block text-[11px] text-zinc-400 mb-1.5">{t('newPass')}</label>
             <input
               type="password"
               value={newPassword}
@@ -85,7 +87,7 @@ export const ChangePasswordModal: React.FC = () => {
           </div>
 
           <div>
-            <label className="block text-[11px] text-zinc-400 mb-1.5">确认新密码</label>
+            <label className="block text-[11px] text-zinc-400 mb-1.5">{t('confirmNewPass')}</label>
             <input
               type="password"
               value={confirmPassword}
@@ -106,7 +108,7 @@ export const ChangePasswordModal: React.FC = () => {
               onClick={handleClose}
               className="h-8 px-3.5 rounded-lg text-xs text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.06] transition"
             >
-              取消
+              {t('cancel')}
             </button>
             <button
               type="submit"
@@ -114,7 +116,7 @@ export const ChangePasswordModal: React.FC = () => {
               className="h-8 px-4 rounded-lg bg-zinc-100 hover:bg-white text-zinc-950 font-medium text-xs flex items-center gap-1.5 transition"
             >
               {submitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-              更新密码
+              {t('updatePass')}
             </button>
           </div>
         </form>

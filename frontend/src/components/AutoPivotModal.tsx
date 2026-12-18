@@ -17,6 +17,7 @@ import {
   X,
 } from 'lucide-react';
 import { api, getAuthHeaders } from '../api/client';
+import { useT } from '../i18n';
 import { useGraphStore } from '../store/useGraphStore';
 import { ALL_NODE_TYPES, ENTITY_META, type NodeType } from '../types/graph';
 
@@ -119,6 +120,7 @@ const CustomCheck: React.FC<CustomCheckProps> = ({ checked, onChange, label, emp
 );
 
 export const AutoPivotModal: React.FC = () => {
+  const { t, entityLabel } = useT();
   const {
     autoPivotOpen,
     autoPivotOpenNonce,
@@ -166,7 +168,7 @@ export const AutoPivotModal: React.FC = () => {
       setMinimized(false);
     } else {
       setDockCollapsed(false);
-      notify('info', '自动溯源正在运行中，如需新任务请先点击右下角「停止」');
+      notify('info', t('dockAlreadyRunningToast'));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoPivotOpen, autoPivotStartNode, autoPivotOpenNonce]);
@@ -329,7 +331,7 @@ export const AutoPivotModal: React.FC = () => {
     const pct = running
       ? Math.min(100, Math.round((currentStep / Math.max(maxSteps, 1)) * 100))
       : 100;
-    const latestMsg = logs[logs.length - 1]?.message || '准备中…';
+    const latestMsg = logs[logs.length - 1]?.message || t('dockPreparing');
 
     return (
       <div className="fixed bottom-4 right-4 z-40 w-[410px] max-w-[calc(100vw-2rem)] bg-[#111115]/95 backdrop-blur-md border border-white/[0.1] rounded-xl shadow-2xl overflow-hidden">
@@ -346,7 +348,9 @@ export const AutoPivotModal: React.FC = () => {
             )}
             <div className="min-w-0">
               <div className="text-xs font-medium text-zinc-100 truncate">
-                自动溯源 · {running ? `执行中 ${currentStep}/${maxSteps}` : `已完成 (${currentStep} 步)`}
+                {running
+                  ? t('dockAutoRunning', { cur: currentStep, max: maxSteps })
+                  : t('dockAutoDone', { cur: currentStep })}
               </div>
               {dockCollapsed && (
                 <div className="text-[11px] text-zinc-500 truncate">{latestMsg}</div>
@@ -361,16 +365,16 @@ export const AutoPivotModal: React.FC = () => {
                 className="h-6 px-2 rounded-md bg-white/[0.06] hover:bg-rose-500/20 text-zinc-300 hover:text-rose-300 text-[11px] flex items-center gap-1 transition"
               >
                 <Square className="w-2.5 h-2.5 fill-current" />
-                停止
+                {t('stop')}
               </button>
             ) : (
               <button
                 onClick={() => setMinimized(false)}
                 className="h-6 px-2 rounded-md hover:bg-white/[0.06] text-zinc-400 hover:text-zinc-100 text-[11px] flex items-center gap-1 transition"
-                title="打开配置面板"
+                title={t('config')}
               >
                 <SlidersHorizontal className="w-3 h-3" />
-                配置
+                {t('config')}
               </button>
             )}
 
@@ -439,8 +443,8 @@ export const AutoPivotModal: React.FC = () => {
               <Workflow className="w-4 h-4 text-zinc-100" />
             </div>
             <div>
-              <h3 className="text-sm font-semibold text-zinc-100">自动多跳溯源</h3>
-              <p className="text-xs text-zinc-500">按信号纯度自动编排 FOFA 拓线，内置噪音与防爆拦截护栏</p>
+              <h3 className="text-sm font-semibold text-zinc-100">{t('autoPivotTitle')}</h3>
+              <p className="text-xs text-zinc-500">{t('autoPivotDesc')}</p>
             </div>
           </div>
 
@@ -462,7 +466,7 @@ export const AutoPivotModal: React.FC = () => {
                 mode === 'seed' ? 'bg-zinc-800 text-zinc-100 shadow-sm' : 'text-zinc-500 hover:text-zinc-300'
               }`}
             >
-              输入新起点
+              {t('modeSeed')}
             </button>
             <button
               type="button"
@@ -472,7 +476,7 @@ export const AutoPivotModal: React.FC = () => {
                 mode === 'canvas' ? 'bg-zinc-800 text-zinc-100 shadow-sm' : 'text-zinc-500 hover:text-zinc-300'
               }`}
             >
-              从当前画布 ({nodes.length})
+              {t('modeCanvas', { count: nodes.length })}
             </button>
             <button
               type="button"
@@ -482,7 +486,7 @@ export const AutoPivotModal: React.FC = () => {
                 mode === 'node' ? 'bg-zinc-800 text-zinc-100 shadow-sm' : 'text-zinc-500 hover:text-zinc-300'
               }`}
             >
-              {autoPivotStartNode ? `节点: ${autoPivotStartNode.value}` : '从指定节点'}
+              {autoPivotStartNode ? t('modeNodeSelected', { val: autoPivotStartNode.value }) : t('modeNode')}
             </button>
           </div>
 
@@ -492,7 +496,7 @@ export const AutoPivotModal: React.FC = () => {
                 autoFocus
                 value={seedInput}
                 onChange={(e) => setSeedInput(e.target.value)}
-                placeholder="输入域名、URL、IP、证书或 Favicon 哈希…"
+                placeholder={t('seedInputPlaceholder')}
                 className="w-full h-9 bg-zinc-950 border border-white/[0.1] rounded-lg px-3 text-xs font-mono text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-zinc-500"
               />
               <div className="space-y-2 pt-0.5">
@@ -500,14 +504,14 @@ export const AutoPivotModal: React.FC = () => {
                   <CustomCheck
                     checked={createNewWorkspace}
                     onChange={() => setCreateNewWorkspace(!createNewWorkspace)}
-                    label={`自动新建独立项目空间（避免与当前画布 ${nodes.length} 个实体混叠）`}
+                    label={t('autoNewWs', { count: nodes.length })}
                     emphasis
                   />
                 )}
                 <CustomCheck
                   checked={enableUrlProbe}
                   onChange={() => setEnableUrlProbe(!enableUrlProbe)}
-                  label="若起点为 URL/域名，先执行主动探针提取 Favicon 与 TLS 证书"
+                  label={t('enableProbe')}
                 />
               </div>
             </div>
@@ -516,7 +520,7 @@ export const AutoPivotModal: React.FC = () => {
           {/* Guardrails Grid - Custom Stepper & Segmented Controls */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-white/[0.02] border border-white/[0.06] rounded-xl p-3.5">
             <div>
-              <div className="text-[11px] text-zinc-500 mb-1.5">最大跳数</div>
+              <div className="text-[11px] text-zinc-500 mb-1.5">{t('maxDepth')}</div>
               <div className="h-8 grid grid-cols-3 p-0.5 rounded-lg bg-[#09090b] border border-white/[0.08]">
                 {[1, 2, 3].map((d) => (
                   <button
@@ -529,34 +533,34 @@ export const AutoPivotModal: React.FC = () => {
                         : 'text-zinc-500 hover:text-zinc-300'
                     }`}
                   >
-                    {d}跳
+                    {t('hopUnit', { n: d })}
                   </button>
                 ))}
               </div>
             </div>
 
             <NumberStepper
-              label="最多步数"
+              label={t('maxSteps')}
               value={maxSteps}
               min={1}
               max={20}
               step={1}
-              unit="步"
+              unit={t('stepUnit') || undefined}
               onChange={setMaxSteps}
             />
 
             <NumberStepper
-              label="单步拉取"
+              label={t('perStepSize')}
               value={perStepSize}
               min={5}
               max={200}
               step={10}
-              unit="条"
+              unit={t('itemUnit') || undefined}
               onChange={setPerStepSize}
             />
 
             <NumberStepper
-              label="防爆阈值"
+              label={t('maxPivotHits')}
               value={maxPivotHits}
               min={50}
               max={50000}
@@ -569,29 +573,29 @@ export const AutoPivotModal: React.FC = () => {
           {/* Allowed Entity Types */}
           <div>
             <div className="flex items-center justify-between mb-2 text-xs">
-              <span className="text-[11px] font-medium text-zinc-500">自动展开维度</span>
+              <span className="text-[11px] font-medium text-zinc-500">{t('expandDims')}</span>
               <div className="flex items-center gap-4">
                 <CustomCheck
                   checked={skipNoise}
                   onChange={() => setSkipNoise(!skipNoise)}
-                  label="跳过 CDN/噪音"
+                  label={t('skipNoise')}
                 />
                 <CustomCheck
                   checked={excludeHoneypot}
                   onChange={() => setExcludeHoneypot(!excludeHoneypot)}
-                  label="排除蜜罐"
+                  label={t('excludeHoneypot')}
                 />
               </div>
             </div>
             <div className="flex flex-wrap gap-1.5">
-              {ALL_NODE_TYPES.map((t) => {
-                const meta = ENTITY_META[t];
-                const active = allowedTypes.includes(t);
+              {ALL_NODE_TYPES.map((tp) => {
+                const meta = ENTITY_META[tp];
+                const active = allowedTypes.includes(tp);
                 return (
                   <button
-                    key={t}
+                    key={tp}
                     type="button"
-                    onClick={() => toggleAllowedType(t)}
+                    onClick={() => toggleAllowedType(tp)}
                     className={`px-2.5 py-1 rounded-md text-[11px] border flex items-center gap-1.5 transition ${
                       active
                         ? 'bg-white/[0.08] border-white/[0.16] text-zinc-100'
@@ -602,7 +606,7 @@ export const AutoPivotModal: React.FC = () => {
                       className={`w-1.5 h-1.5 rounded-full ${active ? 'opacity-100' : 'opacity-30'}`}
                       style={{ backgroundColor: meta.stroke }}
                     />
-                    {meta.label}
+                    {entityLabel(tp)}
                   </button>
                 );
               })}
@@ -612,20 +616,20 @@ export const AutoPivotModal: React.FC = () => {
 
         {/* Footer */}
         <div className="px-5 py-3.5 border-t border-white/[0.07] flex items-center justify-between">
-          <span className="text-[11px] text-zinc-500">启动后自动收起至右下角，便于实时观看画布生长</span>
+          <span className="text-[11px] text-zinc-500">{t('autoCollapseHint')}</span>
           <div className="flex items-center gap-2">
             <button
               onClick={closeAutoPivotModal}
               className="h-8 px-3.5 rounded-lg text-xs text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.06] transition"
             >
-              取消
+              {t('cancel')}
             </button>
             <button
               onClick={handleStart}
               className="h-8 px-4 rounded-lg bg-zinc-100 hover:bg-white text-zinc-950 font-medium text-xs flex items-center gap-1.5 transition"
             >
               <Play className="w-3 h-3 fill-current" />
-              开始自动溯源
+              {t('startAutoPivot')}
             </button>
           </div>
         </div>

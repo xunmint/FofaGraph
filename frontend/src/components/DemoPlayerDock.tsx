@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { api, getAuthHeaders } from '../api/client';
+import { useT } from '../i18n';
 import { useGraphStore } from '../store/useGraphStore';
 
 interface DemoLog {
@@ -22,6 +23,7 @@ interface DemoLog {
 }
 
 export const DemoPlayerDock: React.FC = () => {
+  const { t } = useT();
   const {
     demoPlaybackTrigger,
     refreshWorkspaces,
@@ -198,7 +200,7 @@ export const DemoPlayerDock: React.FC = () => {
           )}
           <div className="min-w-0">
             <div className="text-xs font-medium text-zinc-100 truncate">
-              自动溯源演示 · {stage}/{totalStages}
+              {t('demoDockTitle', { stage, total: totalStages })}
             </div>
             <div className="text-[11px] text-zinc-500 truncate">{stageTitle}</div>
           </div>
@@ -212,7 +214,7 @@ export const DemoPlayerDock: React.FC = () => {
               title="停止演示"
             >
               <Square className="w-2.5 h-2.5 fill-current" />
-              停止
+              {t('stop')}
             </button>
           ) : (
             <>

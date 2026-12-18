@@ -1,14 +1,8 @@
 import React from 'react';
 import { Search, X } from 'lucide-react';
+import { useT } from '../i18n';
 import { useGraphStore } from '../store/useGraphStore';
 import { ALL_NODE_TYPES, ENTITY_META, type LayoutType } from '../types/graph';
-
-const LAYOUTS: Array<{ id: LayoutType; label: string }> = [
-  { id: 'force', label: '力导向' },
-  { id: 'dagre', label: '层级' },
-  { id: 'radial', label: '辐射' },
-  { id: 'concentric', label: '同心' },
-];
 
 interface ToggleRowProps {
   label: string;
@@ -40,6 +34,7 @@ const ToggleRow: React.FC<ToggleRowProps> = ({ label, checked, onChange, title }
 );
 
 export const LeftSidebar: React.FC = () => {
+  const { t, entityLabel } = useT();
   const {
     stats,
     visibleTypes,
@@ -60,7 +55,14 @@ export const LeftSidebar: React.FC = () => {
     focusNode,
   } = useGraphStore();
 
-  const allSelected = ALL_NODE_TYPES.every((t) => visibleTypes[t]);
+  const layouts: Array<{ id: LayoutType; label: string }> = [
+    { id: 'force', label: t('layoutForce') },
+    { id: 'dagre', label: t('layoutDagre') },
+    { id: 'radial', label: t('layoutRadial') },
+    { id: 'concentric', label: t('layoutConcentric') },
+  ];
+
+  const allSelected = ALL_NODE_TYPES.every((tp) => visibleTypes[tp]);
 
   return (
     <aside className="w-[248px] shrink-0 bg-panel border-r border-white/[0.07] flex flex-col overflow-hidden z-20">
@@ -71,7 +73,7 @@ export const LeftSidebar: React.FC = () => {
           <input
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="搜索 IP、域名或标签…"
+            placeholder={t('searchPlaceholder')}
             className="w-full h-8 bg-white/[0.04] hover:bg-white/[0.06] focus:bg-white/[0.06] border border-white/[0.06] focus:border-white/[0.18] rounded-lg pl-8 pr-7 text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none transition"
           />
           {searchQuery && (
@@ -92,25 +94,25 @@ export const LeftSidebar: React.FC = () => {
             <div className="text-[15px] font-semibold text-zinc-100 tabular-nums leading-tight">
               {stats?.total_nodes ?? 0}
             </div>
-            <div className="text-[10px] text-zinc-500 mt-0.5">实体</div>
+            <div className="text-[10px] text-zinc-500 mt-0.5">{t('metricEntities')}</div>
           </div>
           <div className="px-2">
             <div className="text-[15px] font-semibold text-zinc-100 tabular-nums leading-tight">
               {stats?.total_edges ?? 0}
             </div>
-            <div className="text-[10px] text-zinc-500 mt-0.5">关联</div>
+            <div className="text-[10px] text-zinc-500 mt-0.5">{t('metricEdges')}</div>
           </div>
           <div className="px-2">
             <div className="text-[15px] font-semibold text-zinc-100 tabular-nums leading-tight">
               {stats?.connected_components ?? 0}
             </div>
-            <div className="text-[10px] text-zinc-500 mt-0.5">集群</div>
+            <div className="text-[10px] text-zinc-500 mt-0.5">{t('metricClusters')}</div>
           </div>
           <div className="pl-2">
             <div className="text-[15px] font-semibold text-zinc-300 tabular-nums leading-tight">
               {stats?.noise_nodes ?? 0}
             </div>
-            <div className="text-[10px] text-zinc-500 mt-0.5">噪音</div>
+            <div className="text-[10px] text-zinc-500 mt-0.5">{t('metricNoise')}</div>
           </div>
         </div>
       </div>
@@ -119,9 +121,9 @@ export const LeftSidebar: React.FC = () => {
       <div className="flex-1 overflow-y-auto px-3.5 py-3.5 space-y-5">
         {/* Segmented Layout Control */}
         <section>
-          <div className="text-[11px] font-medium text-zinc-500 tracking-wide mb-2">布局</div>
+          <div className="text-[11px] font-medium text-zinc-500 tracking-wide mb-2">{t('layoutSection')}</div>
           <div className="grid grid-cols-4 p-0.5 rounded-lg bg-white/[0.04] border border-white/[0.06]">
-            {LAYOUTS.map((l) => (
+            {layouts.map((l) => (
               <button
                 key={l.id}
                 onClick={() => setLayoutType(l.id)}
@@ -139,31 +141,31 @@ export const LeftSidebar: React.FC = () => {
 
         {/* Minimal Toggle Switches */}
         <section>
-          <div className="text-[11px] font-medium text-zinc-500 tracking-wide mb-1.5">显示选项</div>
+          <div className="text-[11px] font-medium text-zinc-500 tracking-wide mb-1.5">{t('displaySection')}</div>
           <div className="space-y-0.5">
             <ToggleRow
-              label="折叠叶子端口"
+              label={t('optCollapsePorts')}
               checked={collapseLeafServices}
               onChange={() => setCollapseLeafServices(!collapseLeafServices)}
-              title="将同一 IP 下无跨节点关联的孤立端口折叠为聚合簇"
+              title={t('optCollapsePortsTip')}
             />
             <ToggleRow
-              label="悬停邻域聚焦"
+              label={t('optHoverFocus')}
               checked={hoverFocus}
               onChange={() => setHoverFocus(!hoverFocus)}
-              title="鼠标悬停节点时突出显示直接关联邻域"
+              title={t('optHoverFocusTip')}
             />
             <ToggleRow
-              label="显示连线标签"
+              label={t('optEdgeLabels')}
               checked={showEdgeLabels}
               onChange={() => setShowEdgeLabels(!showEdgeLabels)}
-              title="常显连线上的关系文字"
+              title={t('optEdgeLabelsTip')}
             />
             <ToggleRow
-              label="隐藏 CDN 噪音"
+              label={t('optHideNoise')}
               checked={hideNoise}
               onChange={() => setHideNoise(!hideNoise)}
-              title="隐藏识别出的 CDN / WAF / 蜜罐节点"
+              title={t('optHideNoiseTip')}
             />
           </div>
         </section>
@@ -171,24 +173,24 @@ export const LeftSidebar: React.FC = () => {
         {/* Entity Layers */}
         <section>
           <div className="flex items-center justify-between mb-1.5">
-            <span className="text-[11px] font-medium text-zinc-500 tracking-wide">实体图层</span>
+            <span className="text-[11px] font-medium text-zinc-500 tracking-wide">{t('layersSection')}</span>
             <button
               onClick={() => setAllNodeTypes(!allSelected)}
               className="text-[11px] text-zinc-500 hover:text-zinc-200 transition"
             >
-              {allSelected ? '清空' : '全选'}
+              {allSelected ? t('clearAll') : t('selectAll')}
             </button>
           </div>
 
           <div className="space-y-0.5">
-            {ALL_NODE_TYPES.map((t) => {
-              const meta = ENTITY_META[t];
-              const count = stats?.type_counts?.[t] ?? 0;
-              const active = visibleTypes[t];
+            {ALL_NODE_TYPES.map((tp) => {
+              const meta = ENTITY_META[tp];
+              const count = stats?.type_counts?.[tp] ?? 0;
+              const active = visibleTypes[tp];
               return (
                 <button
-                  key={t}
-                  onClick={() => toggleNodeType(t)}
+                  key={tp}
+                  onClick={() => toggleNodeType(tp)}
                   className={`w-full flex items-center justify-between px-1.5 -mx-1.5 py-1 rounded-md text-xs transition ${
                     active
                       ? 'text-zinc-200 hover:bg-white/[0.04]'
@@ -200,7 +202,7 @@ export const LeftSidebar: React.FC = () => {
                       className={`w-2 h-2 rounded-full shrink-0 transition-opacity ${active ? 'opacity-100' : 'opacity-25'}`}
                       style={{ backgroundColor: meta.stroke }}
                     />
-                    <span className="truncate">{meta.label}</span>
+                    <span className="truncate">{entityLabel(tp)}</span>
                   </span>
                   <span className={`font-mono text-[11px] tabular-nums ${count > 0 && active ? 'text-zinc-400' : 'text-zinc-600'}`}>
                     {count}
@@ -214,7 +216,7 @@ export const LeftSidebar: React.FC = () => {
         {/* Core Hubs */}
         {stats?.top_hubs && stats.top_hubs.length > 0 && (
           <section>
-            <div className="text-[11px] font-medium text-zinc-500 tracking-wide mb-1.5">核心枢纽</div>
+            <div className="text-[11px] font-medium text-zinc-500 tracking-wide mb-1.5">{t('hubsSection')}</div>
             <div className="space-y-0.5">
               {stats.top_hubs.slice(0, 6).map((hub) => {
                 const meta = ENTITY_META[hub.node_type];

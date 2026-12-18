@@ -13,6 +13,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
+import { useT } from '../i18n';
 import { useGraphStore } from '../store/useGraphStore';
 import { ENTITY_META, type GraphEdge, type GraphNode, type LayoutType } from '../types/graph';
 
@@ -152,6 +153,7 @@ interface ClusterInfo {
 }
 
 export const GraphCanvas: React.FC = () => {
+  const { t, locale } = useT();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const graphRef = useRef<Graph | null>(null);
   const nodeMapRef = useRef<Map<string, GraphNode>>(new Map());
@@ -462,7 +464,9 @@ export const GraphCanvas: React.FC = () => {
           iconFill: '#c7d2fe',
           iconFontSize: 12,
           iconFontWeight: 800,
-          labelText: c.portPreview ? `${c.count} 个端口 (${c.portPreview})` : `${c.count} 个端口服务`,
+          labelText: c.portPreview
+            ? t('portsClusterLabel', { count: c.count, preview: c.portPreview })
+            : t('portsClusterSimple', { count: c.count }),
           labelFill: '#a5b4fc',
           labelOpacity: 1,
           labelFontSize: 10,
@@ -523,7 +527,7 @@ export const GraphCanvas: React.FC = () => {
           endArrowSize: 5,
           endArrowFill: '#818cf8',
           cursor: 'pointer',
-          labelText: `展开 ${c.count} 个端口`,
+          labelText: t('expandPortsEdge', { count: c.count }),
           labelFill: '#a5b4fc',
           labelOpacity: showEdgeLabels ? 0.85 : 0,
           labelFontSize: 10,
@@ -536,7 +540,7 @@ export const GraphCanvas: React.FC = () => {
     });
 
     return { nodes: g6Nodes, edges: g6Edges };
-  }, [displayNodes, displayEdges, clusters, degreeMap, showEdgeLabels]);
+  }, [displayNodes, displayEdges, clusters, degreeMap, showEdgeLabels, locale]);
 
   // Step 3: Pure visual state spotlight (selection, shortest path, search, or hover 1-hop neighborhood)
   const syncVisualStates = () => {
@@ -1141,9 +1145,9 @@ export const GraphCanvas: React.FC = () => {
           <div className="w-12 h-12 rounded-xl bg-white/[0.04] border border-white/[0.08] flex items-center justify-center mb-4">
             <GitBranch className="w-5 h-5 text-zinc-400" />
           </div>
-          <h3 className="text-sm font-semibold text-zinc-100 mb-1.5">画布暂无可见实体</h3>
+          <h3 className="text-sm font-semibold text-zinc-100 mb-1.5">{t('emptyTitle')}</h3>
           <p className="text-xs text-zinc-500 max-w-sm leading-relaxed mb-5">
-            输入目标发起自动多跳溯源，或直接播放内置的 6 阶段实时演示案例，直观体验完整拓线过程。
+            {t('emptyDesc')}
           </p>
           <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-2">
             <button
@@ -1151,21 +1155,21 @@ export const GraphCanvas: React.FC = () => {
               className="h-8 px-3.5 rounded-lg bg-zinc-100 hover:bg-white text-zinc-950 font-medium text-xs flex items-center gap-1.5 transition"
             >
               <Workflow className="w-3.5 h-3.5" />
-              <span>开始自动溯源</span>
+              <span>{t('emptyAutoPivot')}</span>
             </button>
             <button
               onClick={startLiveDemoPlayback}
               className="h-8 px-3.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.11] border border-white/[0.1] text-zinc-100 font-medium text-xs flex items-center gap-1.5 transition"
             >
               <Play className="w-3.5 h-3.5 fill-current" />
-              <span>启用演示案例</span>
+              <span>{t('emptyPlayDemo')}</span>
             </button>
             <button
               onClick={() => setSeedModalOpen(true)}
               className="h-8 px-3 rounded-lg hover:bg-white/[0.06] text-zinc-400 hover:text-zinc-200 text-xs flex items-center gap-1 transition"
             >
               <Plus className="w-3.5 h-3.5" />
-              <span>手动添加种子</span>
+              <span>{t('emptyAddSeed')}</span>
             </button>
           </div>
         </div>
@@ -1174,16 +1178,13 @@ export const GraphCanvas: React.FC = () => {
       {/* Folded Leaf Services Hint Chip */}
       {totalFoldedCount > 0 && !activePath && !pathSourceId && (
         <div className="absolute top-3 left-3 z-20 bg-[#121216]/90 border border-white/[0.09] rounded-lg px-3 py-1.5 text-[11px] text-zinc-300 backdrop-blur flex items-center gap-2 shadow-lg">
-          <span>
-            已折叠 <strong className="font-mono text-zinc-100">{totalFoldedCount}</strong> 个孤立端口为{' '}
-            <strong className="font-mono text-zinc-100">{clusters.length}</strong> 个聚合簇（点击虚线节点可展开）
-          </span>
+          <span>{t('foldedBanner', { count: totalFoldedCount, clusters: clusters.length })}</span>
           {expandedClusterOwners.size > 0 && (
             <button
               onClick={() => setExpandedClusterOwners(new Set())}
               className="text-zinc-100 underline underline-offset-2 shrink-0"
             >
-              全部收起
+              {t('collapseAll')}
             </button>
           )}
         </div>
@@ -1194,12 +1195,12 @@ export const GraphCanvas: React.FC = () => {
         <div className="absolute top-3 left-1/2 -translate-x-1/2 z-20 max-w-2xl bg-[#121216]/95 border border-white/[0.14] rounded-lg px-3.5 py-2 shadow-2xl backdrop-blur flex items-center gap-3">
           <Route className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
           <div className="text-xs text-zinc-200 truncate">
-            {activePath ? activePath.summary : '已选定寻路起点，请按住 Shift 点击另一个节点查找最短关联路径…'}
+            {activePath ? activePath.summary : t('pathPickTarget')}
           </div>
           <button
             onClick={clearPath}
             className="p-1 rounded-md text-zinc-400 hover:text-white hover:bg-white/[0.08] shrink-0"
-            title="清除路径高亮 (Esc)"
+            title={t('clearPathTip')}
           >
             <X className="w-3.5 h-3.5" />
           </button>
@@ -1211,21 +1212,21 @@ export const GraphCanvas: React.FC = () => {
         <button
           onClick={handleZoomIn}
           className="h-7 w-7 rounded-md text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] flex items-center justify-center transition"
-          title="放大画布"
+          title={t('zoomIn')}
         >
           <ZoomIn className="w-3.5 h-3.5" />
         </button>
         <button
           onClick={handleZoomOut}
           className="h-7 w-7 rounded-md text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] flex items-center justify-center transition"
-          title="缩小画布"
+          title={t('zoomOut')}
         >
           <ZoomOut className="w-3.5 h-3.5" />
         </button>
         <button
           onClick={handleFitView}
           className="h-7 w-7 rounded-md text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] flex items-center justify-center transition"
-          title="自适应全图"
+          title={t('fitView')}
         >
           <Maximize2 className="w-3.5 h-3.5" />
         </button>
@@ -1233,16 +1234,16 @@ export const GraphCanvas: React.FC = () => {
         <button
           onClick={triggerRelayout}
           className="h-7 w-7 rounded-md text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] flex items-center justify-center transition"
-          title="重新布局"
+          title={t('relayout')}
         >
           <RefreshCw className="w-3.5 h-3.5" />
         </button>
         <button
-          onClick={() => notify('info', '悬停节点聚光灯聚焦 1 跳邻域；右键节点拓线；Shift+点击双节点寻路；点击空白或按 Esc 恢复。')}
+          onClick={() => notify('info', t('canvasHelpToast'))}
           className="h-7 px-2 rounded-md text-[11px] text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.06] flex items-center gap-1.5 transition"
         >
           <Crosshair className="w-3 h-3" />
-          <span>右键拓线 · Shift 寻路</span>
+          <span>{t('canvasShortcut')}</span>
         </button>
       </div>
     </div>

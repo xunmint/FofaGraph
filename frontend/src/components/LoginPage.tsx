@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
-import { Eye, EyeOff, Loader2, Lock, User } from 'lucide-react';
+import { Eye, EyeOff, Globe, Loader2, Lock, User } from 'lucide-react';
+import { useT } from '../i18n';
 import { useAuthStore } from '../store/useAuthStore';
 
 export const LoginPage: React.FC = () => {
+  const { locale, toggleLocale, t } = useT();
   const { initialized, setupAdmin, login } = useAuthStore();
 
   const [username, setUsername] = useState(initialized ? '' : 'admin');
@@ -17,15 +19,15 @@ export const LoginPage: React.FC = () => {
     setError('');
     const trimmedUser = username.trim();
     if (trimmedUser.length < 2) {
-      setError('用户名长度至少 2 个字符');
+      setError(t('errUserShort'));
       return;
     }
     if (password.length < 6) {
-      setError('密码长度至少 6 个字符');
+      setError(t('errPassShort'));
       return;
     }
     if (!initialized && password !== confirmPassword) {
-      setError('两次输入的密码不一致');
+      setError(t('errPassMismatch'));
       return;
     }
 
@@ -37,7 +39,7 @@ export const LoginPage: React.FC = () => {
         await login(trimmedUser, password);
       }
     } catch (err: any) {
-      setError(err?.message || (initialized ? '登录失败，请检查用户名与密码' : '初始化账户失败'));
+      setError(err?.message || (initialized ? t('errLoginFailed') : t('errSetupFailed')));
     } finally {
       setSubmitting(false);
     }
@@ -45,6 +47,15 @@ export const LoginPage: React.FC = () => {
 
   return (
     <div className="h-screen w-screen graph-dot-grid flex flex-col items-center justify-center p-6 relative overflow-hidden">
+      {/* Top-right Language Switcher */}
+      <button
+        onClick={toggleLocale}
+        className="absolute top-4 right-5 h-7 px-2.5 rounded-md bg-white/[0.04] hover:bg-white/[0.09] border border-white/[0.08] text-xs text-zinc-300 hover:text-white flex items-center gap-1.5 transition"
+      >
+        <Globe className="w-3.5 h-3.5 text-zinc-400" />
+        <span className="font-mono text-[11px]">{locale === 'zh' ? 'EN' : '中文'}</span>
+      </button>
+
       <div className="w-full max-w-[360px]">
         {/* Brand Header */}
         <div className="flex flex-col items-center text-center mb-7">
@@ -59,12 +70,10 @@ export const LoginPage: React.FC = () => {
             </svg>
           </div>
           <h1 className="text-lg font-semibold tracking-tight text-zinc-100">
-            {initialized ? '登录 FofaGraph' : '初始化管理员账户'}
+            {initialized ? t('loginTitle') : t('setupTitle')}
           </h1>
           <p className="text-xs text-zinc-500 mt-1">
-            {initialized
-              ? 'FOFA 资产关联图谱与基础设施溯源工作台'
-              : '首次启动请设置管理员账号密码以保护你的资产与 API 密钥'}
+            {initialized ? t('loginSubtitle') : t('setupSubtitle')}
           </p>
         </div>
 
@@ -74,7 +83,7 @@ export const LoginPage: React.FC = () => {
           className="bg-[#0e0e11]/95 backdrop-blur-md border border-white/[0.08] rounded-2xl p-6 shadow-2xl space-y-4"
         >
           <div>
-            <label className="block text-[11px] font-medium text-zinc-400 mb-1.5">用户名</label>
+            <label className="block text-[11px] font-medium text-zinc-400 mb-1.5">{t('username')}</label>
             <div className="relative">
               <User className="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
@@ -89,7 +98,7 @@ export const LoginPage: React.FC = () => {
           </div>
 
           <div>
-            <label className="block text-[11px] font-medium text-zinc-400 mb-1.5">密码</label>
+            <label className="block text-[11px] font-medium text-zinc-400 mb-1.5">{t('password')}</label>
             <div className="relative">
               <Lock className="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
@@ -97,7 +106,7 @@ export const LoginPage: React.FC = () => {
                 autoComplete={initialized ? 'current-password' : 'new-password'}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder={initialized ? '输入账户密码' : '至少 6 位字符'}
+                placeholder={initialized ? t('passwordPlaceholderLogin') : t('passwordPlaceholderSetup')}
                 className="w-full h-9 bg-zinc-950 border border-white/[0.1] focus:border-white/[0.28] rounded-lg pl-9 pr-9 text-xs text-zinc-100 placeholder:text-zinc-600 focus:outline-none transition"
               />
               <button
@@ -113,7 +122,7 @@ export const LoginPage: React.FC = () => {
 
           {!initialized && (
             <div>
-              <label className="block text-[11px] font-medium text-zinc-400 mb-1.5">确认密码</label>
+              <label className="block text-[11px] font-medium text-zinc-400 mb-1.5">{t('confirmPassword')}</label>
               <div className="relative">
                 <Lock className="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
@@ -121,7 +130,7 @@ export const LoginPage: React.FC = () => {
                   autoComplete="new-password"
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
-                  placeholder="再次输入密码"
+                  placeholder={t('confirmPasswordPlaceholder')}
                   className="w-full h-9 bg-zinc-950 border border-white/[0.1] focus:border-white/[0.28] rounded-lg pl-9 pr-3 text-xs text-zinc-100 placeholder:text-zinc-600 focus:outline-none transition"
                 />
               </div>
@@ -140,13 +149,11 @@ export const LoginPage: React.FC = () => {
             className="w-full h-9 rounded-lg bg-zinc-100 hover:bg-white disabled:opacity-50 text-zinc-950 font-medium text-xs flex items-center justify-center gap-2 transition mt-1"
           >
             {submitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-            <span>{initialized ? '登录工作台' : '创建管理员并进入'}</span>
+            <span>{initialized ? t('loginSubmit') : t('setupSubmit')}</span>
           </button>
         </form>
 
-        <p className="text-center text-[11px] text-zinc-600 mt-5">
-          本地 SQLite 加密存储 · 仅限合法授权安全研究与资产测绘
-        </p>
+        <p className="text-center text-[11px] text-zinc-600 mt-5">{t('loginFooter')}</p>
       </div>
     </div>
   );
