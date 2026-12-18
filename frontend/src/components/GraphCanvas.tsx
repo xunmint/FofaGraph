@@ -4,8 +4,11 @@ import {
   Crosshair,
   GitBranch,
   Maximize2,
+  Play,
+  Plus,
   RefreshCw,
   Route,
+  Workflow,
   X,
   ZoomIn,
   ZoomOut,
@@ -151,6 +154,9 @@ export const GraphCanvas: React.FC = () => {
     triggerRelayout,
     registerCanvasExporter,
     openPivotModal,
+    openAutoPivotModal,
+    setSeedModalOpen,
+    startLiveDemoPlayback,
     notify,
   } = useGraphStore();
 
@@ -820,14 +826,37 @@ export const GraphCanvas: React.FC = () => {
 
       {/* Empty canvas guidance */}
       {displayNodes.length === 0 && (
-        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center px-6">
-          <div className="w-16 h-16 rounded-2xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center mb-4">
-            <GitBranch className="w-8 h-8 text-cyan-400" />
+        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center px-6 z-10">
+          <div className="w-12 h-12 rounded-xl bg-white/[0.04] border border-white/[0.08] flex items-center justify-center mb-4">
+            <GitBranch className="w-5 h-5 text-zinc-400" />
           </div>
-          <h3 className="text-lg font-semibold text-slate-200 mb-1">当前画布暂无可见实体</h3>
-          <p className="text-sm text-slate-400 max-w-md">
-            点击顶部「一键自动溯源」输入目标自动绘制关联图谱，或点击「演示案例」立即体验。
+          <h3 className="text-sm font-semibold text-zinc-100 mb-1.5">画布暂无可见实体</h3>
+          <p className="text-xs text-zinc-500 max-w-sm leading-relaxed mb-5">
+            输入目标发起自动多跳溯源，或直接播放内置的 6 阶段实时演示案例，直观体验完整拓线过程。
           </p>
+          <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-2">
+            <button
+              onClick={() => openAutoPivotModal(null)}
+              className="h-8 px-3.5 rounded-lg bg-zinc-100 hover:bg-white text-zinc-950 font-medium text-xs flex items-center gap-1.5 transition"
+            >
+              <Workflow className="w-3.5 h-3.5" />
+              <span>开始自动溯源</span>
+            </button>
+            <button
+              onClick={startLiveDemoPlayback}
+              className="h-8 px-3.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.11] border border-white/[0.1] text-zinc-100 font-medium text-xs flex items-center gap-1.5 transition"
+            >
+              <Play className="w-3.5 h-3.5 fill-current" />
+              <span>启用演示案例</span>
+            </button>
+            <button
+              onClick={() => setSeedModalOpen(true)}
+              className="h-8 px-3 rounded-lg hover:bg-white/[0.06] text-zinc-400 hover:text-zinc-200 text-xs flex items-center gap-1 transition"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>手动添加种子</span>
+            </button>
+          </div>
         </div>
       )}
 
