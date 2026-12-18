@@ -228,3 +228,26 @@ class AuditLogOut(BaseModel):
     duration_ms: int
     error_msg: str
     created_at: str
+
+
+class AutoPivotRequest(BaseModel):
+    seed_input: Optional[str] = Field(default=None, max_length=1000)
+    start_node_id: Optional[str] = None
+    enable_url_probe: bool = True
+    max_depth: int = Field(default=2, ge=1, le=3)
+    max_steps: int = Field(default=6, ge=1, le=20)
+    per_step_size: int = Field(default=30, ge=5, le=200)
+    max_pivot_hits: int = Field(default=500, ge=10, le=50000)
+    skip_noise: bool = True
+    exclude_honeypot: bool = True
+    allowed_types: List[NodeType] = Field(
+        default_factory=lambda: [
+            NodeType.DOMAIN,
+            NodeType.IP,
+            NodeType.ICON,
+            NodeType.CERT,
+            NodeType.JARM,
+            NodeType.ICP,
+            NodeType.FID,
+        ]
+    )

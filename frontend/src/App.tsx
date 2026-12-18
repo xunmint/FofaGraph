@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { AlertTriangle, CheckCircle2, Info, X, XCircle } from 'lucide-react';
 import { AuditModal } from './components/AuditModal';
+import { AutoPivotModal } from './components/AutoPivotModal';
 import { ContextMenu } from './components/ContextMenu';
 import { ExportModal } from './components/ExportModal';
 import { GraphCanvas } from './components/GraphCanvas';
@@ -32,6 +33,7 @@ export const App: React.FC = () => {
       {/* Overlays & Modals */}
       <ContextMenu />
       <PivotGuardModal />
+      <AutoPivotModal />
       <SeedModal />
       <SettingsModal />
       <ExportModal />

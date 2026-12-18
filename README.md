@@ -18,6 +18,7 @@
 
 传统的表格类测绘工具在面对多跳关联时非常低效，而大型商业图谱平台又过于笨重。**FofaGraph** 基于 **Python (FastAPI) + React + AntV G6 v5** 构建，将 FOFA 全套测绘 API 转化为一张**所见即所得的交互式关系画布**：
 
+* **一键智能自动多跳溯源（Auto-Pivot）**：输入 1 个起点（或基于画布任意节点），引擎按信号纯度（`Icon > Cert > JARM > ICP > Domain > IP`）自动编排多轮 FOFA 拓线，内置最大跳数、步数预算、CDN 跳过与单维度防爆拦截护栏，并通过 SSE 实时流式驱动画布动态生长。
 * **右键多维拓线（One-Click Pivot）**：选中任意 `IP` / `Domain` / `Service` / `Cert` / `Icon` / `JARM` / `ICP` / `ASN` / `FID` 节点，右键一键向 FOFA 展开关联实体，自动去重合并。
 * **展开前防爆预检与 F 点管家（Quota Guard）**：拓线前自动调用 `/v1/search/stats` 预估命中规模与 Top 分布，提前拦截公共模板或泛解析导致的高爆风险，并支持按需限定条数与叠加过滤语法。
 * **CDN / 蜜罐噪音自动治理**：内置常见 CDN/WAF（Cloudflare、Akamai、Fastly、阿里云/腾讯云边缘等）网段与 ASN 规则库及蜜罐识别，自动标记并支持一键隐藏噪音节点。

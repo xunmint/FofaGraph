@@ -4,10 +4,11 @@ from typing import Any, Dict, List
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, PlainTextResponse, Response
+from fastapi.responses import FileResponse, PlainTextResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import __version__
+from .auto_pivot import run_auto_pivot_stream
 from .config import settings
 from .database import db
 from .demo_data import create_demo_workspace
@@ -16,6 +17,7 @@ from .fofa_client import FofaAPIError, fofa_client
 from .graph_algo import compute_graph_stats, find_shortest_path
 from .models import (
     AuditLogOut,
+    AutoPivotRequest,
     GraphNodeOut,
     GraphStateOut,
     NodePositionsBatchRequest,
@@ -321,6 +323,20 @@ async def api_execute_pivot(workspace_id: str, req: PivotExecuteRequest) -> Pivo
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except FofaAPIError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
+
+
+@app.post("/api/workspaces/{workspace_id}/auto-pivot/stream")
+async def api_auto_pivot_stream(workspace_id: str, req: AutoPivotRequest) -> StreamingResponse:
+    _require_workspace(workspace_id)
+    return StreamingResponse(
+        run_auto_pivot_stream(workspace_id, req),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
+    )
 
 
 # ---------- Graph Analysis & Exports ----------

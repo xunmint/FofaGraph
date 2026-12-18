@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
+  Bot,
   Compass,
   Copy,
   Plus,
@@ -23,6 +24,7 @@ export const InspectorDrawer: React.FC = () => {
     selectedNodeId,
     setSelectedNodeId,
     openPivotModal,
+    openAutoPivotModal,
     handleNodePathClick,
     updateNodeLocalAndRemote,
     deleteNodeRemote,
@@ -137,9 +139,18 @@ export const InspectorDrawer: React.FC = () => {
 
         {/* Quick Pivot Actions */}
         <section>
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-300 mb-2">
-            <Compass className="w-3.5 h-3.5 text-cyan-400" />
-            <span>FOFA 拓线动作</span>
+          <div className="flex items-center justify-between mb-2">
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-300">
+              <Compass className="w-3.5 h-3.5 text-cyan-400" />
+              <span>FOFA 拓线动作</span>
+            </div>
+            <button
+              onClick={() => openAutoPivotModal(node)}
+              className="text-[11px] text-cyan-300 hover:text-cyan-200 flex items-center gap-1 bg-cyan-500/10 border border-cyan-500/30 px-2 py-0.5 rounded-md"
+            >
+              <Bot className="w-3 h-3" />
+              自动扩散
+            </button>
           </div>
           <div className="space-y-1.5">
             {pivots.map((opt) => (

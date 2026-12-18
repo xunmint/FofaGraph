@@ -61,6 +61,8 @@ interface GraphStore {
   // Overlays & modals
   contextMenu: ContextMenuState;
   pivotModal: PivotModalState;
+  autoPivotOpen: boolean;
+  autoPivotStartNode: GraphNode | null;
   seedModalOpen: boolean;
   settingsModalOpen: boolean;
   exportModalOpen: boolean;
@@ -106,6 +108,8 @@ interface GraphStore {
   closeContextMenu: () => void;
   openPivotModal: (node: GraphNode, option: PivotOption) => void;
   closePivotModal: () => void;
+  openAutoPivotModal: (startNode?: GraphNode | null) => void;
+  closeAutoPivotModal: () => void;
 
   setSeedModalOpen: (open: boolean) => void;
   setSettingsModalOpen: (open: boolean) => void;
@@ -148,6 +152,8 @@ export const useGraphStore = create<GraphStore>((set, get) => ({
 
   contextMenu: { visible: false, x: 0, y: 0, node: null, options: [], loading: false },
   pivotModal: { open: false, node: null, option: null },
+  autoPivotOpen: false,
+  autoPivotStartNode: null,
   seedModalOpen: false,
   settingsModalOpen: false,
   exportModalOpen: false,
@@ -367,6 +373,15 @@ export const useGraphStore = create<GraphStore>((set, get) => ({
     }),
 
   closePivotModal: () => set({ pivotModal: { open: false, node: null, option: null } }),
+
+  openAutoPivotModal: (startNode = null) =>
+    set({
+      autoPivotOpen: true,
+      autoPivotStartNode: startNode,
+      contextMenu: { visible: false, x: 0, y: 0, node: null, options: [], loading: false },
+    }),
+
+  closeAutoPivotModal: () => set({ autoPivotOpen: false, autoPivotStartNode: null }),
 
   setSeedModalOpen: (seedModalOpen) => set({ seedModalOpen }),
   setSettingsModalOpen: (settingsModalOpen) => set({ settingsModalOpen }),

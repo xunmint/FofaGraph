@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   Activity,
+  Bot,
   ChevronDown,
   Download,
   FolderPlus,
@@ -25,6 +26,7 @@ export const TopBar: React.FC = () => {
     settings,
     account,
     setSeedModalOpen,
+    openAutoPivotModal,
     setSettingsModalOpen,
     setExportModalOpen,
     setAuditModalOpen,
@@ -149,12 +151,22 @@ export const TopBar: React.FC = () => {
       {/* Center: Quick Actions */}
       <div className="flex items-center gap-2">
         <button
+          onClick={() => openAutoPivotModal(null)}
+          disabled={!activeWorkspaceId}
+          className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-cyan-500 to-blue-500 hover:from-cyan-400 hover:to-blue-400 disabled:opacity-40 text-slate-950 font-bold text-xs shadow-lg shadow-cyan-500/25 transition"
+          title="输入一个目标或基于当前画布，自动多跳防爆扩线"
+        >
+          <Bot className="w-4 h-4" />
+          <span>一键自动溯源</span>
+        </button>
+
+        <button
           onClick={() => setSeedModalOpen(true)}
           disabled={!activeWorkspaceId}
-          className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 disabled:opacity-40 text-slate-950 font-semibold text-xs shadow-lg shadow-cyan-500/20 transition"
+          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface hover:bg-slate-800 border border-slate-700 disabled:opacity-40 text-slate-100 font-medium text-xs transition"
         >
-          <Plus className="w-4 h-4" />
-          <span>新增种子 / 探针</span>
+          <Plus className="w-3.5 h-3.5 text-cyan-400" />
+          <span>新增种子</span>
         </button>
 
         <button

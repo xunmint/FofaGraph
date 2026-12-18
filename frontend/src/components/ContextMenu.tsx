@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  Bot,
   Compass,
   Loader2,
   Route,
@@ -14,6 +15,7 @@ export const ContextMenu: React.FC = () => {
     contextMenu,
     closeContextMenu,
     openPivotModal,
+    openAutoPivotModal,
     handleNodePathClick,
     updateNodeLocalAndRemote,
     deleteNodeRemote,
@@ -84,6 +86,14 @@ export const ContextMenu: React.FC = () => {
 
         {/* Utility Actions */}
         <div className="p-1.5 space-y-0.5">
+          <button
+            onClick={() => openAutoPivotModal(node)}
+            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs text-cyan-300 font-medium hover:bg-cyan-500/15 transition"
+          >
+            <Bot className="w-3.5 h-3.5 text-cyan-400" />
+            <span>从此节点一键自动扩散…</span>
+          </button>
+
           <button
             onClick={() => {
               closeContextMenu();
