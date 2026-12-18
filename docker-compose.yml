@@ -1,0 +1,13 @@
+services:
+  fofagraph:
+    build: .
+    container_name: fofagraph
+    ports:
+      - "8765:8765"
+    environment:
+      - FOFA_API_BASE=${FOFA_API_BASE:-https://fofa.info}
+      - FOFA_API_KEY=${FOFA_API_KEY:-}
+      - FOFAGRAPH_CACHE_TTL_HOURS=${FOFAGRAPH_CACHE_TTL_HOURS:-24}
+    volumes:
+      - ./data:/app/data
+    restart: unless-stopped
