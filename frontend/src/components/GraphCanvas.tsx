@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { CanvasEvent, Graph, NodeEvent, type LayoutOptions } from '@antv/g6';
 import {
   Crosshair,
@@ -11,24 +11,50 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import { useGraphStore } from '../store/useGraphStore';
-import { ENTITY_META, type GraphNode, type LayoutType } from '../types/graph';
+import { ENTITY_META, type GraphEdge, type GraphNode, type LayoutType } from '../types/graph';
 
-function buildLayoutConfig(layoutType: LayoutType): LayoutOptions {
+const EDGE_PALETTE: Record<string, { stroke: string; dash?: number[] }> = {
+  RESOLVES_TO: { stroke: 'rgba(52, 211, 153, 0.55)' },
+  USES_CERT: { stroke: 'rgba(251, 191, 36, 0.55)' },
+  HAS_ICON: { stroke: 'rgba(244, 114, 182, 0.6)' },
+  HAS_JARM: { stroke: 'rgba(167, 139, 250, 0.55)' },
+  MATCHES_FID: { stroke: 'rgba(251, 146, 60, 0.55)' },
+  REGISTERED_BY: { stroke: 'rgba(45, 212, 191, 0.55)' },
+  SAME_SUBNET: { stroke: 'rgba(56, 189, 248, 0.45)', dash: [4, 4] },
+  BELONGS_TO_ASN: { stroke: 'rgba(100, 116, 139, 0.35)', dash: [3, 4] },
+  EXPOSES: { stroke: 'rgba(99, 102, 241, 0.32)' },
+};
+
+// Deep jewel-tone inner fills paired with crisp neon borders for high-contrast readability
+const NODE_INNER_FILL: Record<string, string> = {
+  IP: '#0c2d48',
+  Domain: '#063327',
+  Service: '#1a1b4b',
+  Cert: '#3d2407',
+  Icon: '#42102c',
+  JARM: '#29154d',
+  ICP: '#0a3330',
+  ASN: '#1e293b',
+  FID: '#431a08',
+};
+
+function buildLayoutConfig(layoutType: LayoutType, nodeCount: number): LayoutOptions {
+  const spacingScale = nodeCount > 40 ? 1.15 : 1;
   switch (layoutType) {
     case 'dagre':
       return {
         type: 'antv-dagre',
         rankdir: 'LR',
-        nodesep: 48,
-        ranksep: 96,
+        nodesep: 56,
+        ranksep: 120,
         preLayout: true,
       };
     case 'radial':
       return {
         type: 'radial',
-        unitRadius: 150,
+        unitRadius: 175,
         preventOverlap: true,
-        nodeSize: 78,
+        nodeSize: 96,
         strictRadial: false,
         preLayout: true,
       };
@@ -36,8 +62,8 @@ function buildLayoutConfig(layoutType: LayoutType): LayoutOptions {
       return {
         type: 'concentric',
         preventOverlap: true,
-        nodeSize: 80,
-        minNodeSpacing: 52,
+        nodeSize: 96,
+        minNodeSpacing: 64,
         equidistant: false,
         preLayout: true,
       };
@@ -45,33 +71,71 @@ function buildLayoutConfig(layoutType: LayoutType): LayoutOptions {
     default:
       return {
         type: 'fruchterman',
-        gravity: 6,
-        speed: 5,
-        maxIteration: 450,
+        gravity: nodeCount > 35 ? 3.2 : 4.5,
+        speed: 6,
+        maxIteration: 520,
         clustering: false,
         preventOverlap: true,
-        nodeSize: 82,
+        nodeSize: Math.round(104 * spacingScale),
         preLayout: true,
       } as LayoutOptions;
   }
 }
 
-function truncateLabel(text: string, maxLen = 24): string {
+function truncateLabel(text: string, maxLen = 22): string {
   if (!text) return '';
   return text.length > maxLen ? `${text.slice(0, maxLen - 1)}…` : text;
+}
+
+function formatSmartLabel(n: GraphNode): string {
+  if (n.node_type === 'Service') {
+    const port = n.properties?.port ? String(n.properties.port) : '';
+    const proto = n.properties?.protocol ? String(n.properties.protocol).toLowerCase() : '';
+    const title = n.properties?.title ? String(n.properties.title).trim() : '';
+    if (port) {
+      const prefix = proto ? `${proto}:${port}` : `:${port}`;
+      return title ? `${prefix} · ${truncateLabel(title, 14)}` : prefix;
+    }
+    return truncateLabel(n.label.replace(/^https?:\/\//i, ''), 20);
+  }
+  if (n.node_type === 'ASN') {
+    return truncateLabel(n.label, 20);
+  }
+  if (n.node_type === 'Cert') {
+    return truncateLabel(n.properties?.subject_cn || n.properties?.subject_org || n.label, 22);
+  }
+  return truncateLabel(n.label, 24);
+}
+
+interface ClusterInfo {
+  id: string;
+  ownerId: string;
+  ownerLabel: string;
+  count: number;
+  portPreview: string;
+  childIds: string[];
 }
 
 export const GraphCanvas: React.FC = () => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const graphRef = useRef<Graph | null>(null);
   const nodeMapRef = useRef<Map<string, GraphNode>>(new Map());
+  const clusterMapRef = useRef<Map<string, ClusterInfo>>(new Map());
+  const adjacencyRef = useRef<Map<string, { neighbors: Set<string>; edges: Set<string> }>>(new Map());
   const readyRef = useRef<boolean>(false);
 
+  const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const [expandedClusterOwners, setExpandedClusterOwners] = useState<Set<string>>(() => new Set());
+
   const {
+    activeWorkspaceId,
     nodes,
     edges,
     visibleTypes,
     hideNoise,
+    collapseLeafServices,
+    showEdgeLabels,
+    hoverFocus,
     searchQuery,
     layoutType,
     layoutTrigger,
@@ -90,141 +154,344 @@ export const GraphCanvas: React.FC = () => {
     notify,
   } = useGraphStore();
 
-  // Compute filtered nodes & edges (pure structural view)
-  const { filteredNodes, filteredEdges } = useMemo(() => {
-    const fNodes = nodes.filter((n) => {
+  // Reset per-cluster expansions when switching workspaces or toggling global collapse
+  useEffect(() => {
+    setExpandedClusterOwners(new Set());
+    setHoveredId(null);
+  }, [activeWorkspaceId, collapseLeafServices]);
+
+  // Step 1: Filter nodes/edges & optionally fold pure leaf Service nodes into neat cluster capsules
+  const { displayNodes, displayEdges, clusters, degreeMap } = useMemo(() => {
+    const baseNodes = nodes.filter((n) => {
       if (!visibleTypes[n.node_type]) return false;
       if (hideNoise && n.is_noise) return false;
       return true;
     });
-    const allowedIds = new Set(fNodes.map((n) => n.id));
-    const fEdges = edges.filter((e) => allowedIds.has(e.source_id) && allowedIds.has(e.target_id));
-    return { filteredNodes: fNodes, filteredEdges: fEdges };
-  }, [nodes, edges, visibleTypes, hideNoise]);
+    const allowedIds = new Set(baseNodes.map((n) => n.id));
+    const baseEdges = edges.filter((e) => allowedIds.has(e.source_id) && allowedIds.has(e.target_id));
 
-  useEffect(() => {
-    const map = new Map<string, GraphNode>();
-    filteredNodes.forEach((n) => map.set(n.id, n));
-    nodeMapRef.current = map;
-  }, [filteredNodes]);
+    // Degree calculation on base graph
+    const deg = new Map<string, number>();
+    const incident = new Map<string, GraphEdge[]>();
+    for (const e of baseEdges) {
+      deg.set(e.source_id, (deg.get(e.source_id) || 0) + 1);
+      deg.set(e.target_id, (deg.get(e.target_id) || 0) + 1);
+      if (!incident.has(e.source_id)) incident.set(e.source_id, []);
+      if (!incident.has(e.target_id)) incident.set(e.target_id, []);
+      incident.get(e.source_id)!.push(e);
+      incident.get(e.target_id)!.push(e);
+    }
 
-  // Build structural G6 data WITHOUT depending on selectedNodeId / activePath / searchQuery
-  // so clicking, searching, or highlighting never re-triggers layout or collapses nodes.
-  const structureData = useMemo(() => {
-    const count = Math.max(filteredNodes.length, 1);
+    const baseNodeMap = new Map<string, GraphNode>();
+    baseNodes.forEach((n) => baseNodeMap.set(n.id, n));
+
+    const protectedIds = new Set<string>();
+    if (selectedNodeId) protectedIds.add(selectedNodeId);
+    if (pathSourceId) protectedIds.add(pathSourceId);
+    if (activePath?.found) activePath.node_ids.forEach((id) => protectedIds.add(id));
+
+    const hiddenLeafIds = new Set<string>();
+    const clusterList: ClusterInfo[] = [];
+
+    if (collapseLeafServices && !searchQuery.trim()) {
+      // Group pure degree-1 Service leaves by their single parent owner
+      const leavesByOwner = new Map<string, GraphNode[]>();
+      for (const n of baseNodes) {
+        if (n.node_type !== 'Service') continue;
+        if (protectedIds.has(n.id) || n.tags.length > 0 || n.note.trim()) continue;
+        const inc = incident.get(n.id) || [];
+        if (inc.length !== 1) continue;
+        const edge = inc[0];
+        if (edge.edge_type !== 'EXPOSES') continue;
+        const ownerId = edge.source_id === n.id ? edge.target_id : edge.source_id;
+        if (expandedClusterOwners.has(ownerId)) continue;
+        if (!leavesByOwner.has(ownerId)) leavesByOwner.set(ownerId, []);
+        leavesByOwner.get(ownerId)!.push(n);
+      }
+
+      for (const [ownerId, leafList] of leavesByOwner.entries()) {
+        if (leafList.length < 3) continue; // Only fold when an IP/Domain has 3+ isolated leaf services
+        const owner = baseNodeMap.get(ownerId);
+        const ports = Array.from(
+          new Set(
+            leafList
+              .map((s) => String(s.properties?.port || '').trim())
+              .filter(Boolean)
+          )
+        ).slice(0, 4);
+        const portPreview = ports.length > 0 ? ports.join(', ') + (leafList.length > ports.length ? '…' : '') : '';
+        clusterList.push({
+          id: `cluster_${ownerId}`,
+          ownerId,
+          ownerLabel: owner?.label || ownerId,
+          count: leafList.length,
+          portPreview,
+          childIds: leafList.map((s) => s.id),
+        });
+        leafList.forEach((s) => hiddenLeafIds.add(s.id));
+      }
+    }
+
+    const finalNodes = baseNodes.filter((n) => !hiddenLeafIds.has(n.id));
+    const finalEdges = baseEdges.filter(
+      (e) => !hiddenLeafIds.has(e.source_id) && !hiddenLeafIds.has(e.target_id)
+    );
 
     return {
-      nodes: filteredNodes.map((n, idx) => {
-        const meta = ENTITY_META[n.node_type];
-        const fillColor = n.color || (n.is_noise ? '#334155' : meta.fill);
-        const strokeColor = n.is_noise ? '#f59e0b' : meta.stroke;
-        const iconDataUrl = n.node_type === 'Icon' ? n.properties?.icon_data_url : undefined;
+      displayNodes: finalNodes,
+      displayEdges: finalEdges,
+      clusters: clusterList,
+      degreeMap: deg,
+    };
+  }, [
+    nodes,
+    edges,
+    visibleTypes,
+    hideNoise,
+    collapseLeafServices,
+    expandedClusterOwners,
+    selectedNodeId,
+    pathSourceId,
+    activePath,
+    searchQuery,
+  ]);
 
-        // Deterministic spiral initial positions so force layouts never start with zero-distance overlap
-        const angle = (2 * Math.PI * idx) / count + idx * 0.35;
-        const radius = 140 + Math.sqrt(idx + 1) * 75;
-        const initX = n.x ?? Math.cos(angle) * radius;
-        const initY = n.y ?? Math.sin(angle) * radius;
+  // Keep fast lookup refs updated
+  useEffect(() => {
+    const nMap = new Map<string, GraphNode>();
+    displayNodes.forEach((n) => nMap.set(n.id, n));
+    nodeMapRef.current = nMap;
 
-        const badges: Array<Record<string, any>> = [];
-        if (n.is_noise) {
-          badges.push({
-            text: 'CDN/噪',
-            placement: 'top-right',
-            backgroundFill: '#f59e0b',
-            fill: '#0f172a',
-            fontSize: 9,
-            fontWeight: 700,
-            padding: [2, 4],
-          });
-        } else if (n.tags.length > 0) {
-          badges.push({
-            text: n.tags[0].slice(0, 6),
-            placement: 'top-right',
-            backgroundFill: '#0f172a',
-            backgroundStroke: strokeColor,
-            backgroundLineWidth: 1,
-            fill: '#e2e8f0',
-            fontSize: 9,
-            padding: [2, 5],
-          });
-        }
+    const cMap = new Map<string, ClusterInfo>();
+    clusters.forEach((c) => cMap.set(c.id, c));
+    clusterMapRef.current = cMap;
 
-        const style: Record<string, any> = {
-          x: initX,
-          y: initY,
-          size: meta.size,
-          fill: fillColor,
-          stroke: strokeColor,
+    const adj = new Map<string, { neighbors: Set<string>; edges: Set<string> }>();
+    const addLink = (u: string, v: string, eid: string) => {
+      if (!adj.has(u)) adj.set(u, { neighbors: new Set(), edges: new Set() });
+      if (!adj.has(v)) adj.set(v, { neighbors: new Set(), edges: new Set() });
+      adj.get(u)!.neighbors.add(v);
+      adj.get(u)!.edges.add(eid);
+      adj.get(v)!.neighbors.add(u);
+      adj.get(v)!.edges.add(eid);
+    };
+    displayEdges.forEach((e) => addLink(e.source_id, e.target_id, e.id));
+    clusters.forEach((c) => addLink(c.ownerId, c.id, `edge_${c.id}`));
+    adjacencyRef.current = adj;
+  }, [displayNodes, displayEdges, clusters]);
+
+  // Step 2: Build clean structural G6 data (premium jewel-dark palette + dynamic hub sizing)
+  const structureData = useMemo(() => {
+    const totalCount = Math.max(displayNodes.length + clusters.length, 1);
+
+    const g6Nodes: any[] = displayNodes.map((n, idx) => {
+      const meta = ENTITY_META[n.node_type];
+      const deg = degreeMap.get(n.id) || 1;
+      const isHub = deg >= 4;
+      const isLeafSvc = n.node_type === 'Service' && deg <= 1;
+
+      const baseSize = isLeafSvc ? 26 : meta.size;
+      const dynamicSize = isHub ? Math.min(56, baseSize + Math.round(Math.sqrt(deg) * 4)) : baseSize;
+
+      const innerFill = n.color || (n.is_noise ? '#292524' : NODE_INNER_FILL[n.node_type] || meta.fill);
+      const strokeColor = n.is_noise ? '#f59e0b' : meta.stroke;
+      const iconDataUrl = n.node_type === 'Icon' ? n.properties?.icon_data_url : undefined;
+
+      const angle = (2 * Math.PI * idx) / totalCount + idx * 0.42;
+      const radius = 150 + Math.sqrt(idx + 1) * 85;
+      const initX = n.x ?? Math.cos(angle) * radius;
+      const initY = n.y ?? Math.sin(angle) * radius;
+
+      const badges: Array<Record<string, any>> = [];
+      if (n.is_noise) {
+        badges.push({
+          text: 'CDN/噪',
+          placement: 'top-right',
+          backgroundFill: '#f59e0b',
+          fill: '#0f172a',
+          fontSize: 9,
+          fontWeight: 700,
+          padding: [2, 4],
+        });
+      } else if (n.tags.length > 0) {
+        badges.push({
+          text: n.tags[0].slice(0, 6),
+          placement: 'top-right',
+          backgroundFill: '#0b1220',
+          backgroundStroke: strokeColor,
+          backgroundLineWidth: 1,
+          fill: strokeColor,
+          fontSize: 9,
+          fontWeight: 600,
+          padding: [2, 5],
+        });
+      } else if (isHub) {
+        badges.push({
+          text: `${deg}`,
+          placement: 'top-right',
+          backgroundFill: strokeColor,
+          fill: '#060b16',
+          fontSize: 9,
+          fontWeight: 800,
+          padding: [1, 5],
+        });
+      }
+
+      const style: Record<string, any> = {
+        x: initX,
+        y: initY,
+        size: dynamicSize,
+        fill: innerFill,
+        stroke: strokeColor,
+        opacity: 1,
+        iconOpacity: 1,
+        lineWidth: isHub ? 3 : n.is_noise ? 2.5 : 2,
+        lineDash: n.is_noise ? [4, 3] : undefined,
+        halo: isHub,
+        haloStroke: strokeColor,
+        haloLineWidth: isHub ? 10 : 0,
+        haloStrokeOpacity: isHub ? 0.16 : 0,
+        shadowColor: strokeColor,
+        shadowBlur: isHub ? 18 : 8,
+        labelText: formatSmartLabel(n),
+        labelFill: isHub ? '#f8fafc' : isLeafSvc ? '#94a3b8' : '#cbd5e1',
+        labelOpacity: 1,
+        labelFontSize: isHub ? 12 : isLeafSvc ? 10 : 11,
+        labelFontWeight: isHub ? 600 : 500,
+        labelPlacement: 'bottom',
+        labelOffsetY: 8,
+        labelBackground: true,
+        labelBackgroundFill: 'rgba(6, 11, 22, 0.88)',
+        labelBackgroundStroke: isHub ? 'rgba(56, 189, 248, 0.28)' : 'transparent',
+        labelBackgroundLineWidth: isHub ? 1 : 0,
+        labelBackgroundRadius: 5,
+        labelPadding: [2, 7],
+        badges,
+      };
+
+      if (iconDataUrl) {
+        style.iconSrc = iconDataUrl;
+        style.iconWidth = 22;
+        style.iconHeight = 22;
+        style.iconRadius = 4;
+      } else {
+        style.iconText = meta.short;
+        style.iconFill = strokeColor;
+        style.iconFontSize = isHub ? 12 : isLeafSvc ? 9 : 10;
+        style.iconFontWeight = 800;
+      }
+
+      return {
+        id: n.id,
+        data: { nodeType: n.node_type, value: n.value, isNoise: n.is_noise },
+        style,
+      };
+    });
+
+    // Add visual cluster capsules for folded leaf services
+    clusters.forEach((c, cIdx) => {
+      const idx = displayNodes.length + cIdx;
+      const angle = (2 * Math.PI * idx) / totalCount;
+      const radius = 220 + cIdx * 40;
+      g6Nodes.push({
+        id: c.id,
+        data: { isCluster: true, ownerId: c.ownerId, count: c.count },
+        style: {
+          x: Math.cos(angle) * radius,
+          y: Math.sin(angle) * radius,
+          size: 36,
+          fill: '#1e1b4b',
+          stroke: '#818cf8',
+          lineWidth: 2,
+          lineDash: [4, 2],
           opacity: 1,
           iconOpacity: 1,
-          lineWidth: n.is_noise ? 2.5 : 2,
-          lineDash: n.is_noise ? [4, 3] : undefined,
-          shadowColor: strokeColor,
-          shadowBlur: 10,
-          labelText: truncateLabel(n.label, 26),
-          labelFill: '#e2e8f0',
+          halo: true,
+          haloStroke: '#818cf8',
+          haloLineWidth: 8,
+          haloStrokeOpacity: 0.14,
+          shadowColor: '#818cf8',
+          shadowBlur: 12,
+          iconText: `+${c.count}`,
+          iconFill: '#c7d2fe',
+          iconFontSize: 12,
+          iconFontWeight: 800,
+          labelText: c.portPreview ? `${c.count} 个端口 (${c.portPreview})` : `${c.count} 个端口服务`,
+          labelFill: '#a5b4fc',
           labelOpacity: 1,
-          labelFontSize: 11,
-          labelFontWeight: 500,
+          labelFontSize: 10,
+          labelFontWeight: 600,
           labelPlacement: 'bottom',
           labelOffsetY: 8,
           labelBackground: true,
-          labelBackgroundFill: 'rgba(6, 11, 22, 0.85)',
-          labelBackgroundRadius: 4,
-          labelPadding: [2, 6],
-          badges,
-        };
+          labelBackgroundFill: 'rgba(30, 27, 75, 0.9)',
+          labelBackgroundStroke: 'rgba(129, 140, 248, 0.4)',
+          labelBackgroundLineWidth: 1,
+          labelBackgroundRadius: 5,
+          labelPadding: [2, 7],
+        },
+      });
+    });
 
-        if (iconDataUrl) {
-          style.iconSrc = iconDataUrl;
-          style.iconWidth = 22;
-          style.iconHeight = 22;
-          style.iconRadius = 4;
-        } else {
-          style.iconText = meta.short;
-          style.iconFill = '#ffffff';
-          style.iconFontSize = 11;
-          style.iconFontWeight = 700;
-        }
-
-        return {
-          id: n.id,
-          data: {
-            nodeType: n.node_type,
-            value: n.value,
-            isNoise: n.is_noise,
-          },
-          style,
-        };
-      }),
-      edges: filteredEdges.map((e) => ({
+    const g6Edges: any[] = displayEdges.map((e) => {
+      const palette = EDGE_PALETTE[e.edge_type] || { stroke: 'rgba(100, 116, 139, 0.4)' };
+      return {
         id: e.id,
         source: e.source_id,
         target: e.target_id,
         style: {
-          stroke: '#334155',
-          lineWidth: 1.5,
+          stroke: palette.stroke,
+          lineWidth: e.edge_type === 'EXPOSES' ? 1.2 : 1.7,
+          lineDash: palette.dash,
           opacity: 1,
           shadowBlur: 0,
           shadowColor: 'transparent',
           endArrow: true,
-          endArrowSize: 6,
-          endArrowFill: '#475569',
+          endArrowSize: 5,
+          endArrowFill: palette.stroke,
           labelText: e.label || '',
           labelFill: '#94a3b8',
-          labelOpacity: 1,
+          labelOpacity: showEdgeLabels ? 0.9 : 0,
           labelFontSize: 10,
-          labelBackground: true,
-          labelBackgroundFill: 'rgba(6, 11, 22, 0.78)',
+          labelBackground: showEdgeLabels,
+          labelBackgroundFill: 'rgba(6, 11, 22, 0.82)',
           labelBackgroundRadius: 3,
           labelPadding: [1, 4],
         },
-      })),
-    };
-  }, [filteredNodes, filteredEdges]);
+      };
+    });
 
-  // Helper to apply visual highlight states without re-running layout
+    clusters.forEach((c) => {
+      g6Edges.push({
+        id: `edge_${c.id}`,
+        source: c.ownerId,
+        target: c.id,
+        style: {
+          stroke: 'rgba(129, 140, 248, 0.5)',
+          lineWidth: 1.8,
+          lineDash: [4, 3],
+          opacity: 1,
+          shadowBlur: 0,
+          shadowColor: 'transparent',
+          endArrow: true,
+          endArrowSize: 5,
+          endArrowFill: '#818cf8',
+          labelText: '点击展开',
+          labelFill: '#a5b4fc',
+          labelOpacity: showEdgeLabels ? 0.85 : 0,
+          labelFontSize: 10,
+          labelBackground: showEdgeLabels,
+          labelBackgroundFill: 'rgba(6, 11, 22, 0.82)',
+          labelBackgroundRadius: 3,
+          labelPadding: [1, 4],
+        },
+      });
+    });
+
+    return { nodes: g6Nodes, edges: g6Edges };
+  }, [displayNodes, displayEdges, clusters, degreeMap, showEdgeLabels]);
+
+  // Step 3: Pure visual state spotlight (selection, shortest path, search, or hover 1-hop neighborhood)
   const syncVisualStates = () => {
     const graph = graphRef.current;
     if (!graph || !readyRef.current) return;
@@ -234,43 +501,57 @@ export const GraphCanvas: React.FC = () => {
     const pathEdgeSet = new Set(activePath?.found ? activePath.edge_ids : []);
     const hasPath = pathNodeSet.size > 0;
 
+    // Determine hover 1-hop spotlight when no path or search is active
+    const spotlightId = !hasPath && !q && hoverFocus ? hoveredId : null;
+    const spotlightAdj = spotlightId ? adjacencyRef.current.get(spotlightId) : null;
+
     const stateMap: Record<string, string[]> = {};
+    const allNodeIds = [...displayNodes.map((n) => n.id), ...clusters.map((c) => c.id)];
 
-    for (const n of filteredNodes) {
+    for (const id of allNodeIds) {
+      const n = nodeMapRef.current.get(id);
       const states: string[] = [];
-      if (n.id === selectedNodeId) states.push('selected');
-
-      const isMatch =
-        q.length > 0 &&
-        (n.label.toLowerCase().includes(q) ||
-          n.value.toLowerCase().includes(q) ||
-          n.tags.some((t) => t.toLowerCase().includes(q)));
+      if (id === selectedNodeId) states.push('selected');
 
       if (hasPath) {
-        states.push(pathNodeSet.has(n.id) ? 'path' : 'dimmed');
+        states.push(pathNodeSet.has(id) ? 'path' : 'dimmed');
       } else if (q.length > 0) {
+        const isMatch =
+          !!n &&
+          (n.label.toLowerCase().includes(q) ||
+            n.value.toLowerCase().includes(q) ||
+            n.tags.some((t) => t.toLowerCase().includes(q)));
         states.push(isMatch ? 'search' : 'dimmed');
+      } else if (spotlightId) {
+        if (id === spotlightId || spotlightAdj?.neighbors.has(id)) {
+          states.push('focus');
+        } else {
+          states.push('dimmed');
+        }
       }
-      stateMap[n.id] = states;
+      stateMap[id] = states;
     }
 
-    for (const e of filteredEdges) {
+    const allEdgeIds = [...displayEdges.map((e) => e.id), ...clusters.map((c) => `edge_${c.id}`)];
+    for (const eid of allEdgeIds) {
       const states: string[] = [];
       if (hasPath) {
-        states.push(pathEdgeSet.has(e.id) ? 'path' : 'dimmed');
+        states.push(pathEdgeSet.has(eid) ? 'path' : 'dimmed');
+      } else if (spotlightId) {
+        states.push(spotlightAdj?.edges.has(eid) ? 'focus' : 'dimmed');
       }
-      stateMap[e.id] = states;
+      stateMap[eid] = states;
     }
 
     try {
       graph.setElementState(stateMap, false);
       graph.draw();
     } catch {
-      // ignore if elements are mid-transition
+      // ignore mid-transition draw
     }
   };
 
-  // Initialize AntV G6 v5 Graph instance once
+  // Initialize AntV G6 v5 instance once
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
@@ -280,7 +561,7 @@ export const GraphCanvas: React.FC = () => {
       width: el.clientWidth || 800,
       height: el.clientHeight || 600,
       autoFit: 'view',
-      padding: 48,
+      padding: 56,
       animation: false,
       behaviors: ['drag-canvas', 'zoom-canvas', 'drag-element'],
       node: {
@@ -291,44 +572,76 @@ export const GraphCanvas: React.FC = () => {
             stroke: '#22d3ee',
             shadowColor: '#22d3ee',
             shadowBlur: 24,
+            halo: true,
+            haloStroke: '#22d3ee',
+            haloLineWidth: 14,
+            haloStrokeOpacity: 0.25,
+          },
+          focus: {
+            lineWidth: 3,
+            shadowBlur: 22,
+            labelFill: '#ffffff',
+            labelOpacity: 1,
+            opacity: 1,
           },
           path: {
             lineWidth: 3.5,
             stroke: '#22d3ee',
             shadowColor: '#22d3ee',
             shadowBlur: 26,
+            opacity: 1,
+            labelOpacity: 1,
           },
           search: {
             lineWidth: 3.5,
             stroke: '#facc15',
             shadowColor: '#facc15',
             shadowBlur: 24,
+            opacity: 1,
+            labelOpacity: 1,
           },
           dimmed: {
-            opacity: 0.2,
-            iconOpacity: 0.2,
-            labelOpacity: 0.2,
+            opacity: 0.16,
+            iconOpacity: 0.16,
+            labelOpacity: 0.14,
+            haloStrokeOpacity: 0,
           },
         },
       },
       edge: {
         type: 'quadratic',
         state: {
+          focus: {
+            stroke: '#38bdf8',
+            lineWidth: 2.4,
+            endArrowFill: '#38bdf8',
+            opacity: 1,
+            labelOpacity: 1,
+            labelFill: '#e0f2fe',
+            labelBackground: true,
+            labelBackgroundFill: 'rgba(6, 11, 22, 0.92)',
+            shadowColor: '#38bdf8',
+            shadowBlur: 10,
+          },
           path: {
             stroke: '#22d3ee',
             lineWidth: 3.2,
             endArrowFill: '#22d3ee',
+            opacity: 1,
+            labelOpacity: 1,
             labelFill: '#67e8f9',
+            labelBackground: true,
+            labelBackgroundFill: 'rgba(6, 11, 22, 0.92)',
             shadowColor: '#22d3ee',
             shadowBlur: 14,
           },
           dimmed: {
-            opacity: 0.14,
-            labelOpacity: 0.12,
+            opacity: 0.08,
+            labelOpacity: 0,
           },
         },
       },
-      layout: buildLayoutConfig(layoutType),
+      layout: buildLayoutConfig(layoutType, 20),
     });
 
     graphRef.current = graph;
@@ -342,12 +655,34 @@ export const GraphCanvas: React.FC = () => {
       const targetId = evt?.target?.id;
       if (!targetId) return;
       closeContextMenu();
+
+      // Clicking a folded service cluster expands all leaf ports for that owner IP/Domain
+      const cluster = clusterMapRef.current.get(targetId);
+      if (cluster) {
+        setExpandedClusterOwners((prev) => {
+          const next = new Set(prev);
+          next.add(cluster.ownerId);
+          return next;
+        });
+        notify('info', `已展开 ${cluster.ownerLabel} 下的 ${cluster.count} 个端口服务`);
+        return;
+      }
+
       const origEvent = evt?.originalEvent as MouseEvent | undefined;
       if (origEvent?.shiftKey) {
         handleNodePathClick(targetId);
       } else {
         setSelectedNodeId(targetId);
       }
+    });
+
+    graph.on(NodeEvent.POINTER_ENTER, (evt: any) => {
+      const targetId = evt?.target?.id;
+      if (targetId) setHoveredId(targetId);
+    });
+
+    graph.on(NodeEvent.POINTER_LEAVE, () => {
+      setHoveredId(null);
     });
 
     graph.on(NodeEvent.DBLCLICK, (evt: any) => {
@@ -380,17 +715,15 @@ export const GraphCanvas: React.FC = () => {
 
     graph.on(CanvasEvent.CLICK, () => {
       closeContextMenu();
+      setHoveredId(null);
       const st = useGraphStore.getState();
-      if (st.activePath || st.pathSourceId) {
-        st.clearPath();
-      }
-      if (st.selectedNodeId) {
-        st.setSelectedNodeId(null);
-      }
+      if (st.activePath || st.pathSourceId) st.clearPath();
+      if (st.selectedNodeId) st.setSelectedNodeId(null);
     });
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        setHoveredId(null);
         const st = useGraphStore.getState();
         st.closeContextMenu();
         if (st.activePath || st.pathSourceId) st.clearPath();
@@ -431,16 +764,16 @@ export const GraphCanvas: React.FC = () => {
       try {
         graph.stopLayout();
       } catch {
-        // ignore if no layout running
+        // ignore
       }
-      graph.setLayout(buildLayoutConfig(layoutType));
+      graph.setLayout(buildLayoutConfig(layoutType, structureData.nodes.length));
       graph.setData(structureData as any);
       try {
         await graph.render();
         if (cancelled) return;
         readyRef.current = true;
         if (structureData.nodes.length > 0) {
-          await graph.fitView({ padding: 56 } as any);
+          await graph.fitView({ padding: 64 } as any);
         }
         syncVisualStates();
       } catch {
@@ -455,11 +788,11 @@ export const GraphCanvas: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [structureData, layoutType, layoutTrigger]);
 
-  // Apply selection / path / search highlight states without re-running layout
+  // Apply pure visual state spotlight without re-running layout
   useEffect(() => {
     syncVisualStates();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedNodeId, activePath, searchQuery, filteredNodes, filteredEdges]);
+  }, [selectedNodeId, activePath, searchQuery, hoveredId, hoverFocus, displayNodes, displayEdges, clusters]);
 
   // Focus specific node when clicked from sidebar top hubs
   useEffect(() => {
@@ -468,13 +801,15 @@ export const GraphCanvas: React.FC = () => {
     try {
       graph.focusElement(focusNodeId, true);
     } catch {
-      // ignore if node is currently filtered out
+      // ignore
     }
   }, [focusNodeId]);
 
   const handleZoomIn = () => graphRef.current?.zoomBy(1.2, true);
   const handleZoomOut = () => graphRef.current?.zoomBy(0.82, true);
   const handleFitView = () => graphRef.current?.fitView();
+
+  const totalFoldedCount = clusters.reduce((sum, c) => sum + c.count, 0);
 
   return (
     <div
@@ -484,15 +819,33 @@ export const GraphCanvas: React.FC = () => {
       <div ref={containerRef} className="w-full h-full" />
 
       {/* Empty canvas guidance */}
-      {filteredNodes.length === 0 && (
+      {displayNodes.length === 0 && (
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center px-6">
           <div className="w-16 h-16 rounded-2xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center mb-4">
             <GitBranch className="w-8 h-8 text-cyan-400" />
           </div>
           <h3 className="text-lg font-semibold text-slate-200 mb-1">当前画布暂无可见实体</h3>
           <p className="text-sm text-slate-400 max-w-md">
-            点击顶部「新增种子 / 探针」输入 IP、域名、URL 或 FOFA 语法开启溯源，或点击「演示案例」立即加载离线同源基础设施图谱。
+            点击顶部「一键自动溯源」输入目标自动绘制关联图谱，或点击「演示案例」立即体验。
           </p>
+        </div>
+      )}
+
+      {/* Folded Leaf Services Hint Chip */}
+      {totalFoldedCount > 0 && !activePath && !pathSourceId && (
+        <div className="absolute top-3 left-3 z-20 bg-indigo-950/85 border border-indigo-500/40 rounded-xl px-3 py-1.5 text-[11px] text-indigo-200 backdrop-blur flex items-center gap-2 shadow-lg">
+          <span>
+            已智能折叠 <strong className="font-mono text-indigo-100">{totalFoldedCount}</strong> 个孤立端口服务为{' '}
+            <strong className="font-mono text-indigo-100">{clusters.length}</strong> 个聚合簇（点击虚线圆圈可按需展开）
+          </span>
+          {expandedClusterOwners.size > 0 && (
+            <button
+              onClick={() => setExpandedClusterOwners(new Set())}
+              className="text-cyan-300 hover:underline shrink-0"
+            >
+              全部收起
+            </button>
+          )}
         </div>
       )}
 
@@ -506,7 +859,7 @@ export const GraphCanvas: React.FC = () => {
           <button
             onClick={clearPath}
             className="p-1 rounded-md text-slate-400 hover:text-white hover:bg-slate-800 shrink-0"
-            title="清除路径高亮"
+            title="清除路径高亮 (Esc)"
           >
             <X className="w-3.5 h-3.5" />
           </button>
@@ -545,11 +898,11 @@ export const GraphCanvas: React.FC = () => {
           <RefreshCw className="w-4 h-4" />
         </button>
         <button
-          onClick={() => notify('info', '操作提示：右键任意节点可按 FOFA 多维拓线；按住 Shift 依次点击两个节点可高亮最短关联路径。')}
+          onClick={() => notify('info', '悬停节点可聚光灯聚焦 1 跳邻域；右键节点拓线；Shift+点击双节点寻路；点击空白或按 Esc 恢复全图。')}
           className="px-2.5 py-1.5 rounded-lg text-xs text-slate-400 hover:text-cyan-300 hover:bg-slate-800 flex items-center gap-1.5 transition"
         >
           <Crosshair className="w-3.5 h-3.5" />
-          <span>右键拓线 · Shift+点击寻路</span>
+          <span>悬停聚焦 · 右键拓线 · Shift寻路</span>
         </button>
       </div>
     </div>

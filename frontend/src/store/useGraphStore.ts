@@ -47,6 +47,9 @@ interface GraphStore {
   // Filters & visual state
   visibleTypes: Record<NodeType, boolean>;
   hideNoise: boolean;
+  collapseLeafServices: boolean;
+  showEdgeLabels: boolean;
+  hoverFocus: boolean;
   searchQuery: string;
   layoutType: LayoutType;
   layoutTrigger: number;
@@ -95,6 +98,9 @@ interface GraphStore {
   toggleNodeType: (type: NodeType) => void;
   setAllNodeTypes: (visible: boolean) => void;
   setHideNoise: (hide: boolean) => void;
+  setCollapseLeafServices: (collapse: boolean) => void;
+  setShowEdgeLabels: (show: boolean) => void;
+  setHoverFocus: (enabled: boolean) => void;
   setSearchQuery: (q: string) => void;
   setLayoutType: (layout: LayoutType) => void;
   triggerRelayout: () => void;
@@ -140,6 +146,9 @@ export const useGraphStore = create<GraphStore>((set, get) => ({
 
   visibleTypes: initialVisibleTypes,
   hideNoise: false,
+  collapseLeafServices: true,
+  showEdgeLabels: false,
+  hoverFocus: true,
   searchQuery: '',
   layoutType: 'force',
   layoutTrigger: 0,
@@ -316,6 +325,9 @@ export const useGraphStore = create<GraphStore>((set, get) => ({
     }),
 
   setHideNoise: (hideNoise) => set({ hideNoise }),
+  setCollapseLeafServices: (collapseLeafServices) => set({ collapseLeafServices }),
+  setShowEdgeLabels: (showEdgeLabels) => set({ showEdgeLabels }),
+  setHoverFocus: (hoverFocus) => set({ hoverFocus }),
   setSearchQuery: (searchQuery) => set({ searchQuery }),
   setLayoutType: (layoutType) => set((s) => ({ layoutType, layoutTrigger: s.layoutTrigger + 1 })),
   triggerRelayout: () => set((s) => ({ layoutTrigger: s.layoutTrigger + 1 })),

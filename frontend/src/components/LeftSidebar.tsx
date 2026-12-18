@@ -5,9 +5,12 @@ import {
   Filter,
   GitFork,
   Layers,
+  Minimize2,
   Radar,
   Search,
   ShieldAlert,
+  Sparkles,
+  Tag,
 } from 'lucide-react';
 import { useGraphStore } from '../store/useGraphStore';
 import { ALL_NODE_TYPES, ENTITY_META, type LayoutType } from '../types/graph';
@@ -24,11 +27,17 @@ export const LeftSidebar: React.FC = () => {
     stats,
     visibleTypes,
     hideNoise,
+    collapseLeafServices,
+    showEdgeLabels,
+    hoverFocus,
     searchQuery,
     layoutType,
     toggleNodeType,
     setAllNodeTypes,
     setHideNoise,
+    setCollapseLeafServices,
+    setShowEdgeLabels,
+    setHoverFocus,
     setSearchQuery,
     setLayoutType,
     focusNode,
@@ -104,8 +113,61 @@ export const LeftSidebar: React.FC = () => {
           </div>
         </section>
 
-        {/* Noise Filter Toggle */}
-        <section>
+        {/* Visual Clarity Controls */}
+        <section className="space-y-1.5">
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-300 mb-2">
+            <Sparkles className="w-3.5 h-3.5 text-cyan-400" />
+            <span>视图清晰度优化</span>
+          </div>
+
+          <button
+            onClick={() => setCollapseLeafServices(!collapseLeafServices)}
+            className={`w-full flex items-center justify-between px-3 py-2 rounded-lg border text-xs transition ${
+              collapseLeafServices
+                ? 'bg-cyan-500/15 border-cyan-500/50 text-cyan-200'
+                : 'bg-surface/60 border-slate-800 text-slate-300 hover:border-slate-700'
+            }`}
+            title="将同一 IP 下无跨节点关联的孤立端口自动折叠为一个聚合节点，点击可展开"
+          >
+            <span className="flex items-center gap-2">
+              <Minimize2 className="w-3.5 h-3.5 text-cyan-400" />
+              <span>智能折叠叶子端口</span>
+            </span>
+            <span className="text-[10px] font-mono">{collapseLeafServices ? '开' : '关'}</span>
+          </button>
+
+          <button
+            onClick={() => setHoverFocus(!hoverFocus)}
+            className={`w-full flex items-center justify-between px-3 py-2 rounded-lg border text-xs transition ${
+              hoverFocus
+                ? 'bg-cyan-500/15 border-cyan-500/50 text-cyan-200'
+                : 'bg-surface/60 border-slate-800 text-slate-300 hover:border-slate-700'
+            }`}
+            title="鼠标悬停节点时聚光灯高亮其直接关联邻域"
+          >
+            <span className="flex items-center gap-2">
+              <Radar className="w-3.5 h-3.5 text-emerald-400" />
+              <span>悬停邻域聚光灯</span>
+            </span>
+            <span className="text-[10px] font-mono">{hoverFocus ? '开' : '关'}</span>
+          </button>
+
+          <button
+            onClick={() => setShowEdgeLabels(!showEdgeLabels)}
+            className={`w-full flex items-center justify-between px-3 py-2 rounded-lg border text-xs transition ${
+              showEdgeLabels
+                ? 'bg-cyan-500/15 border-cyan-500/50 text-cyan-200'
+                : 'bg-surface/60 border-slate-800 text-slate-300 hover:border-slate-700'
+            }`}
+            title="默认仅在高亮时显示连线文字以保持画布整洁"
+          >
+            <span className="flex items-center gap-2">
+              <Tag className="w-3.5 h-3.5 text-indigo-400" />
+              <span>常显连线文字</span>
+            </span>
+            <span className="text-[10px] font-mono">{showEdgeLabels ? '开' : '关'}</span>
+          </button>
+
           <button
             onClick={() => setHideNoise(!hideNoise)}
             className={`w-full flex items-center justify-between px-3 py-2 rounded-lg border text-xs transition ${
