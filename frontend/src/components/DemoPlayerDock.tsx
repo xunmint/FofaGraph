@@ -11,7 +11,13 @@ import {
   Square,
   X,
 } from 'lucide-react';
-import { api, getAuthHeaders } from '../api/client';
+import { IS_STATIC_DEMO, api, getAuthHeaders } from '../api/client';
+import {
+  buildStaticDemoStages,
+  createStaticWorkspace,
+  getStaticKeyIdMap,
+  ingestStaticStage,
+} from '../api/staticDemo';
 import { useT } from '../i18n';
 import { useGraphStore } from '../store/useGraphStore';
 
@@ -76,6 +82,71 @@ export const DemoPlayerDock: React.FC = () => {
 
     const controller = new AbortController();
     abortRef.current = controller;
+
+    if (IS_STATIC_DEMO) {
+      const wait = (ms: number) =>
+        new Promise<void>((resolve, reject) => {
+          const timer = window.setTimeout(resolve, ms);
+          controller.signal.addEventListener('abort', () => {
+            window.clearTimeout(timer);
+            reject(new DOMException('Aborted', 'AbortError'));
+          });
+        });
+
+      try {
+        const delayPre = playSpeed === 'fast' ? 350 : 800;
+        const delayStep = playSpeed === 'fast' ? 650 : 1550;
+        const ws = createStaticWorkspace(
+          '自动溯源演示：跨境仿冒基础设施',
+          '实时回放：从 1 个可疑登录域名出发，3 跳还原跨洲际同源基础设施网络。'
+        );
+        const stages = buildStaticDemoStages();
+        setTotalStages(stages.length);
+        await refreshWorkspaces();
+        await selectWorkspace(ws.id);
+        pushLog('info', '已创建演示工作空间，正在启动 6 阶段全自动多跳溯源演示…');
+
+        for (const st of stages) {
+          for (const pre of st.pre_logs) {
+            await wait(Math.round(delayPre * 0.55));
+            pushLog(pre.status, pre.message);
+          }
+          setStage(st.stage);
+          setStageTitle(st.title);
+          pushLog('running', st.running_msg);
+          await wait(delayPre);
+
+          const { addedNodes, addedEdges } = ingestStaticStage(ws.id, st);
+          pushLog('success', st.done_msg, st.query);
+          if (addedNodes > 0 || addedEdges > 0) {
+            await reloadGraph();
+          }
+          if (st.stage < stages.length) {
+            await wait(delayStep);
+          }
+        }
+
+        setStage(stages.length);
+        setStageTitle(t('demoDoneTitle'));
+        pushLog('success', '演示完成！已自动高亮从初始仿冒域名穿透 CDN 至欧洲备用控制端的完整关联路径。');
+        await reloadGraph();
+        const keyMap = getStaticKeyIdMap(ws.id);
+        if (keyMap.d_seed && keyMap.ip_origin3) {
+          const pathRes = await api.findPath(ws.id, keyMap.d_seed, keyMap.ip_origin3, false);
+          applyPathResult(keyMap.d_seed, keyMap.ip_origin3, pathRes);
+        }
+        notify('success', t('demoDoneToast'));
+      } catch (err: any) {
+        if (err?.name !== 'AbortError') {
+          notify('error', err?.message || '演示回放中断');
+        }
+      } finally {
+        abortRef.current = null;
+        setRunning(false);
+        setLogs((prev) => prev.map((it) => (it.status === 'running' ? { ...it, status: 'info' as const } : it)));
+      }
+      return;
+    }
 
     try {
       const resp = await fetch(`/api/workspaces/demo/stream?speed=${playSpeed}`, {

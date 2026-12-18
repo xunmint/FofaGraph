@@ -16,7 +16,7 @@ import {
   Workflow,
   X,
 } from 'lucide-react';
-import { api, getAuthHeaders } from '../api/client';
+import { IS_STATIC_DEMO, api, getAuthHeaders } from '../api/client';
 import { useT } from '../i18n';
 import { useGraphStore } from '../store/useGraphStore';
 import { ALL_NODE_TYPES, ENTITY_META, type NodeType } from '../types/graph';
@@ -130,6 +130,7 @@ export const AutoPivotModal: React.FC = () => {
     nodes,
     refreshWorkspaces,
     selectWorkspace,
+    startLiveDemoPlayback,
     reloadGraph,
     notify,
   } = useGraphStore();
@@ -200,6 +201,12 @@ export const AutoPivotModal: React.FC = () => {
   };
 
   const handleStart = async () => {
+    if (IS_STATIC_DEMO) {
+      closeAutoPivotModal();
+      notify('info', '当前为 GitHub Pages 在线演示站，正在为你播放完整的 6 阶段自动多跳溯源演示。');
+      startLiveDemoPlayback();
+      return;
+    }
     if (!activeWorkspaceId) return;
     if (mode === 'seed' && !seedInput.trim()) {
       notify('warning', '请先输入一个起始目标（如域名、IP 或 URL）');

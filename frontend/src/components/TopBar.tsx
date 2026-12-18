@@ -13,6 +13,7 @@ import {
   User,
   Workflow,
 } from 'lucide-react';
+import { IS_STATIC_DEMO } from '../api/client';
 import { useT } from '../i18n';
 import { useAuthStore } from '../store/useAuthStore';
 import { useGraphStore } from '../store/useGraphStore';
@@ -199,7 +200,9 @@ export const TopBar: React.FC = () => {
             }`}
           />
           <span className="tabular-nums">
-            {account
+            {IS_STATIC_DEMO
+              ? 'Online Demo'
+              : account
               ? `${account.username || 'FOFA'}${typeof account.fofa_point === 'number' ? ` · ${account.fofa_point} F` : ''}`
               : settings?.fofa_api_key_configured
               ? t('apiConfigured')
