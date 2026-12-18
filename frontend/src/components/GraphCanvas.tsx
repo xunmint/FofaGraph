@@ -163,6 +163,7 @@ export const GraphCanvas: React.FC = () => {
   const lastWorkspaceRef = useRef<string | null>(null);
   const lastLayoutRef = useRef<string>('');
   const newcomerTimerRef = useRef<number | null>(null);
+  const animRafRef = useRef<number | null>(null);
   const readyRef = useRef<boolean>(false);
 
   const [hoveredId, setHoveredId] = useState<string | null>(null);
@@ -905,14 +906,26 @@ export const GraphCanvas: React.FC = () => {
           posCacheRef.current.set(n.id, target);
           targetPositions[n.id] = target;
 
-          // Start gently at the parent anchor, then glide cleanly to target
+          // Start gently at the parent anchor with soft fade-in, then smoothly glide to target via RAF
           spawnNodes.push({
             ...n,
-            style: { ...n.style, x: anchor[0], y: anchor[1] },
+            style: {
+              ...n.style,
+              x: anchor[0],
+              y: anchor[1],
+              opacity: 0.1,
+              iconOpacity: 0.1,
+              labelOpacity: 0,
+            },
           });
         });
 
         try {
+          if (animRafRef.current) {
+            cancelAnimationFrame(animRafRef.current);
+            animRafRef.current = null;
+          }
+
           if (removedEdgeIds.length > 0 || removedNodeIds.length > 0) {
             graph.removeData({
               edges: removedEdgeIds,
@@ -941,16 +954,68 @@ export const GraphCanvas: React.FC = () => {
           await graph.draw();
           if (cancelled) return;
 
-          // Smoothly glide ONLY the new nodes out from their parent while existing nodes stay 100% still
-          if (Object.keys(targetPositions).length > 0) {
-            await graph.translateElementTo(targetPositions as any, true);
+          // Custom 60fps RAF ease-out glide + fade-in ONLY for newly added nodes (existing nodes stay 100% still)
+          const animItems = spawnNodes.map((n: any) => ({
+            id: n.id as string,
+            fromX: n.style.x as number,
+            fromY: n.style.y as number,
+            toX: targetPositions[n.id][0],
+            toY: targetPositions[n.id][1],
+          }));
+
+          if (animItems.length > 0) {
+            await new Promise<void>((resolve) => {
+              const duration = 380;
+              const startTime = performance.now();
+
+              const tick = (now: number) => {
+                if (cancelled || !graphRef.current) {
+                  animRafRef.current = null;
+                  resolve();
+                  return;
+                }
+                const rawT = Math.min(1, (now - startTime) / duration);
+                // Smooth cubic ease-out
+                const eased = 1 - Math.pow(1 - rawT, 3);
+                const alpha = 0.15 + 0.85 * eased;
+
+                try {
+                  graph.updateNodeData(
+                    animItems.map((it) => ({
+                      id: it.id,
+                      style: {
+                        x: it.fromX + (it.toX - it.fromX) * eased,
+                        y: it.fromY + (it.toY - it.fromY) * eased,
+                        opacity: alpha,
+                        iconOpacity: alpha,
+                        labelOpacity: rawT > 0.35 ? Math.min(1, (rawT - 0.35) / 0.65) : 0,
+                      },
+                    }))
+                  );
+                  graph.draw();
+                } catch {
+                  animRafRef.current = null;
+                  resolve();
+                  return;
+                }
+
+                if (rawT < 1) {
+                  animRafRef.current = requestAnimationFrame(tick);
+                } else {
+                  animRafRef.current = null;
+                  resolve();
+                }
+              };
+
+              animRafRef.current = requestAnimationFrame(tick);
+            });
           }
 
           if (cancelled) return;
           prevNodeIdsRef.current = currentIds;
           prevEdgeIdsRef.current = currentEdgeIds;
 
-          // Only adapt zoom silently if new nodes genuinely overflow the viewport (never pan/slide whole graph unnecessarily)
+          // Only adapt zoom silently if new nodes genuinely overflow the viewport
           if (Object.keys(targetPositions).length > 0) {
             await graph.fitView({ when: 'overflow', direction: 'both' }, false);
           }
@@ -973,6 +1038,10 @@ export const GraphCanvas: React.FC = () => {
       runIncremental();
       return () => {
         cancelled = true;
+        if (animRafRef.current) {
+          cancelAnimationFrame(animRafRef.current);
+          animRafRef.current = null;
+        }
       };
     }
 
