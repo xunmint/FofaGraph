@@ -22,6 +22,17 @@
   background-size: 24px 24px;
 }
 
+/* Remove ugly native number input spinners */
+input[type='number']::-webkit-inner-spin-button,
+input[type='number']::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type='number'] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
 /* Minimal dark scrollbar */
 ::-webkit-scrollbar {
   width: 5px;

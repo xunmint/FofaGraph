@@ -1,12 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  Check,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
   Info,
   Loader2,
+  Minus,
   Play,
+  Plus,
   ShieldAlert,
   SlidersHorizontal,
   Square,
@@ -25,6 +28,95 @@ interface LogEntry {
 }
 
 const DEFAULT_ALLOWED: NodeType[] = ['Domain', 'IP', 'Icon', 'Cert', 'JARM', 'ICP', 'FID'];
+
+interface NumberStepperProps {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  step?: number;
+  unit?: string;
+  accent?: string;
+  onChange: (val: number) => void;
+}
+
+const NumberStepper: React.FC<NumberStepperProps> = ({
+  label,
+  value,
+  min,
+  max,
+  step = 1,
+  unit,
+  accent = 'text-zinc-100',
+  onChange,
+}) => {
+  const clamp = (v: number) => Math.max(min, Math.min(max, v));
+  return (
+    <div>
+      <div className="text-[11px] text-zinc-500 mb-1.5">{label}</div>
+      <div className="h-8 flex items-center bg-[#09090b] border border-white/[0.08] focus-within:border-white/[0.26] rounded-lg overflow-hidden transition">
+        <button
+          type="button"
+          onClick={() => onChange(clamp(value - step))}
+          disabled={value <= min}
+          className="h-full w-7 flex items-center justify-center text-zinc-500 hover:text-zinc-100 hover:bg-white/[0.05] disabled:opacity-25 transition shrink-0"
+        >
+          <Minus className="w-3 h-3" />
+        </button>
+        <div className="flex-1 flex items-center justify-center gap-0.5 min-w-0 px-1">
+          <input
+            type="number"
+            min={min}
+            max={max}
+            value={value}
+            onChange={(e) => {
+              const parsed = parseInt(e.target.value, 10);
+              if (!Number.isNaN(parsed)) onChange(clamp(parsed));
+            }}
+            className={`w-full bg-transparent text-center font-mono text-xs tabular-nums focus:outline-none ${accent}`}
+          />
+          {unit && <span className="text-[10px] text-zinc-600 shrink-0">{unit}</span>}
+        </div>
+        <button
+          type="button"
+          onClick={() => onChange(clamp(value + step))}
+          disabled={value >= max}
+          className="h-full w-7 flex items-center justify-center text-zinc-500 hover:text-zinc-100 hover:bg-white/[0.05] disabled:opacity-25 transition shrink-0"
+        >
+          <Plus className="w-3 h-3" />
+        </button>
+      </div>
+    </div>
+  );
+};
+
+interface CustomCheckProps {
+  checked: boolean;
+  onChange: () => void;
+  label: string;
+  emphasis?: boolean;
+}
+
+const CustomCheck: React.FC<CustomCheckProps> = ({ checked, onChange, label, emphasis }) => (
+  <button
+    type="button"
+    onClick={onChange}
+    className="flex items-center gap-2 text-left group"
+  >
+    <span
+      className={`w-3.5 h-3.5 rounded-[4px] border flex items-center justify-center shrink-0 transition ${
+        checked
+          ? 'bg-zinc-100 border-zinc-100 text-zinc-950'
+          : 'bg-zinc-950 border-white/[0.16] group-hover:border-white/[0.3]'
+      }`}
+    >
+      {checked && <Check className="w-2.5 h-2.5 stroke-[3]" />}
+    </span>
+    <span className={`text-xs transition ${emphasis ? 'text-zinc-200' : 'text-zinc-400 group-hover:text-zinc-200'}`}>
+      {label}
+    </span>
+  </button>
+);
 
 export const AutoPivotModal: React.FC = () => {
   const {
@@ -399,104 +491,92 @@ export const AutoPivotModal: React.FC = () => {
                 placeholder="输入域名、URL、IP、证书或 Favicon 哈希…"
                 className="w-full h-9 bg-zinc-950 border border-white/[0.1] rounded-lg px-3 text-xs font-mono text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-zinc-500"
               />
-              <div className="space-y-1.5">
+              <div className="space-y-2 pt-0.5">
                 {nodes.length > 0 && (
-                  <label className="flex items-center gap-2 text-xs text-zinc-200 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={createNewWorkspace}
-                      onChange={(e) => setCreateNewWorkspace(e.target.checked)}
-                      className="accent-zinc-100"
-                    />
-                    自动新建独立项目空间（避免与当前画布 {nodes.length} 个实体混叠）
-                  </label>
-                )}
-                <label className="flex items-center gap-2 text-xs text-zinc-400 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={enableUrlProbe}
-                    onChange={(e) => setEnableUrlProbe(e.target.checked)}
-                    className="accent-zinc-100"
+                  <CustomCheck
+                    checked={createNewWorkspace}
+                    onChange={() => setCreateNewWorkspace(!createNewWorkspace)}
+                    label={`自动新建独立项目空间（避免与当前画布 ${nodes.length} 个实体混叠）`}
+                    emphasis
                   />
-                  若起点为 URL/域名，先执行主动探针提取 Favicon 与 TLS 证书
-                </label>
+                )}
+                <CustomCheck
+                  checked={enableUrlProbe}
+                  onChange={() => setEnableUrlProbe(!enableUrlProbe)}
+                  label="若起点为 URL/域名，先执行主动探针提取 Favicon 与 TLS 证书"
+                />
               </div>
             </div>
           )}
 
-          {/* Guardrails Grid */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 bg-white/[0.02] border border-white/[0.06] rounded-xl p-3 text-xs">
+          {/* Guardrails Grid - Custom Stepper & Segmented Controls */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-white/[0.02] border border-white/[0.06] rounded-xl p-3.5">
             <div>
-              <label className="block text-[11px] text-zinc-500 mb-1">最大跳数</label>
-              <select
-                value={maxDepth}
-                onChange={(e) => setMaxDepth(Number(e.target.value))}
-                className="w-full h-8 bg-zinc-950 border border-white/[0.08] rounded-md px-2 text-zinc-100 font-mono text-xs"
-              >
-                <option value={1}>1 跳</option>
-                <option value={2}>2 跳</option>
-                <option value={3}>3 跳</option>
-              </select>
+              <div className="text-[11px] text-zinc-500 mb-1.5">最大跳数</div>
+              <div className="h-8 grid grid-cols-3 p-0.5 rounded-lg bg-[#09090b] border border-white/[0.08]">
+                {[1, 2, 3].map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    onClick={() => setMaxDepth(d)}
+                    className={`rounded-md text-xs font-mono transition ${
+                      maxDepth === d
+                        ? 'bg-zinc-800 text-zinc-100 font-medium shadow-sm'
+                        : 'text-zinc-500 hover:text-zinc-300'
+                    }`}
+                  >
+                    {d}跳
+                  </button>
+                ))}
+              </div>
             </div>
-            <div>
-              <label className="block text-[11px] text-zinc-500 mb-1">最多步数</label>
-              <input
-                type="number"
-                min={1}
-                max={20}
-                value={maxSteps}
-                onChange={(e) => setMaxSteps(Number(e.target.value))}
-                className="w-full h-8 bg-zinc-950 border border-white/[0.08] rounded-md px-2.5 text-zinc-100 font-mono text-xs"
-              />
-            </div>
-            <div>
-              <label className="block text-[11px] text-zinc-500 mb-1">单步拉取</label>
-              <input
-                type="number"
-                min={5}
-                max={200}
-                value={perStepSize}
-                onChange={(e) => setPerStepSize(Number(e.target.value))}
-                className="w-full h-8 bg-zinc-950 border border-white/[0.08] rounded-md px-2.5 text-zinc-100 font-mono text-xs"
-              />
-            </div>
-            <div>
-              <label className="block text-[11px] text-zinc-500 mb-1">防爆阈值</label>
-              <input
-                type="number"
-                min={10}
-                max={50000}
-                step={50}
-                value={maxPivotHits}
-                onChange={(e) => setMaxPivotHits(Number(e.target.value))}
-                className="w-full h-8 bg-zinc-950 border border-white/[0.08] rounded-md px-2.5 text-amber-300 font-mono text-xs"
-              />
-            </div>
+
+            <NumberStepper
+              label="最多步数"
+              value={maxSteps}
+              min={1}
+              max={20}
+              step={1}
+              unit="步"
+              onChange={setMaxSteps}
+            />
+
+            <NumberStepper
+              label="单步拉取"
+              value={perStepSize}
+              min={5}
+              max={200}
+              step={10}
+              unit="条"
+              onChange={setPerStepSize}
+            />
+
+            <NumberStepper
+              label="防爆阈值"
+              value={maxPivotHits}
+              min={50}
+              max={50000}
+              step={100}
+              accent="text-amber-300"
+              onChange={setMaxPivotHits}
+            />
           </div>
 
           {/* Allowed Entity Types */}
           <div>
             <div className="flex items-center justify-between mb-2 text-xs">
               <span className="text-[11px] font-medium text-zinc-500">自动展开维度</span>
-              <div className="flex items-center gap-4 text-zinc-400 text-[11px]">
-                <label className="flex items-center gap-1.5 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={skipNoise}
-                    onChange={(e) => setSkipNoise(e.target.checked)}
-                    className="accent-zinc-100"
-                  />
-                  跳过 CDN/噪音
-                </label>
-                <label className="flex items-center gap-1.5 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={excludeHoneypot}
-                    onChange={(e) => setExcludeHoneypot(e.target.checked)}
-                    className="accent-zinc-100"
-                  />
-                  排除蜜罐
-                </label>
+              <div className="flex items-center gap-4">
+                <CustomCheck
+                  checked={skipNoise}
+                  onChange={() => setSkipNoise(!skipNoise)}
+                  label="跳过 CDN/噪音"
+                />
+                <CustomCheck
+                  checked={excludeHoneypot}
+                  onChange={() => setExcludeHoneypot(!excludeHoneypot)}
+                  label="排除蜜罐"
+                />
               </div>
             </div>
             <div className="flex flex-wrap gap-1.5">
