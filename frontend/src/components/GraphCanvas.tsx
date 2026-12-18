@@ -85,6 +85,38 @@ function buildLayoutConfig(layoutType: LayoutType, nodeCount: number, isIncremen
   }
 }
 
+function findFreeSpot(
+  anchor: [number, number],
+  occupied: Array<[number, number]>,
+  outwardAngle: number,
+  slotIndex: number,
+  minDist = 110
+): [number, number] {
+  const radii = [155, 225, 295, 365];
+  const angleOffsets = [0, 0.55, -0.55, 1.1, -1.1, 1.65, -1.65, 2.2, -2.2, 2.75, -2.75, Math.PI];
+
+  // Spread sibling nodes around the outward direction first
+  const baseAngle = outwardAngle + (slotIndex % 2 === 0 ? 1 : -1) * Math.ceil(slotIndex / 2) * 0.48;
+
+  for (const r of radii) {
+    for (const off of angleOffsets) {
+      const theta = baseAngle + off;
+      const cx = anchor[0] + Math.cos(theta) * r;
+      const cy = anchor[1] + Math.sin(theta) * r;
+      const clear = occupied.every(([ox, oy]) => {
+        const dx = cx - ox;
+        const dy = cy - oy;
+        return dx * dx + dy * dy >= minDist * minDist;
+      });
+      if (clear) {
+        return [cx, cy];
+      }
+    }
+  }
+  const fallbackAngle = baseAngle + slotIndex * 0.7;
+  return [anchor[0] + Math.cos(fallbackAngle) * 240, anchor[1] + Math.sin(fallbackAngle) * 240];
+}
+
 function truncateLabel(text: string, maxLen = 22): string {
   if (!text) return '';
   return text.length > maxLen ? `${text.slice(0, maxLen - 1)}…` : text;
@@ -127,6 +159,7 @@ export const GraphCanvas: React.FC = () => {
   const adjacencyRef = useRef<Map<string, { neighbors: Set<string>; edges: Set<string> }>>(new Map());
   const posCacheRef = useRef<Map<string, [number, number]>>(new Map());
   const prevNodeIdsRef = useRef<Set<string>>(new Set());
+  const prevEdgeIdsRef = useRef<Set<string>>(new Set());
   const lastWorkspaceRef = useRef<string | null>(null);
   const lastLayoutRef = useRef<string>('');
   const newcomerTimerRef = useRef<number | null>(null);
@@ -166,14 +199,19 @@ export const GraphCanvas: React.FC = () => {
     notify,
   } = useGraphStore();
 
-  // Reset per-cluster expansions & cached positions when switching workspaces or toggling global collapse
+  // Reset per-cluster expansions & cached positions when switching workspaces
   useEffect(() => {
     setExpandedClusterOwners(new Set());
     setHoveredId(null);
     setNewcomerIds(new Set());
     posCacheRef.current.clear();
     prevNodeIdsRef.current.clear();
-  }, [activeWorkspaceId, collapseLeafServices]);
+    prevEdgeIdsRef.current.clear();
+  }, [activeWorkspaceId]);
+
+  useEffect(() => {
+    setExpandedClusterOwners(new Set());
+  }, [collapseLeafServices]);
 
   // Step 1: Filter nodes/edges & optionally fold pure leaf Service nodes into neat cluster capsules
   const { displayNodes, displayEdges, clusters, degreeMap } = useMemo(() => {
@@ -577,10 +615,9 @@ export const GraphCanvas: React.FC = () => {
       container: el,
       width: el.clientWidth || 800,
       height: el.clientHeight || 600,
-      autoFit: 'view',
-      padding: 56,
+      padding: 64,
       animation: {
-        duration: 460,
+        duration: 360,
         easing: 'ease-out',
       },
       behaviors: ['drag-canvas', 'zoom-canvas', 'drag-element'],
@@ -784,106 +821,198 @@ export const GraphCanvas: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Re-render & smoothly transition ONLY when graph structure or layout settings change
+  // Re-render full layout on workspace/layout switch; keep existing nodes 100% stationary on incremental additions!
   useEffect(() => {
     const graph = graphRef.current;
     if (!graph) return;
     let cancelled = false;
-    readyRef.current = false;
 
     const layoutKey = `${layoutType}:${layoutTrigger}`;
-    const sameContext =
-      lastWorkspaceRef.current === activeWorkspaceId && lastLayoutRef.current === layoutKey;
-
-    // 1. Snapshot current node positions before applying updates so existing nodes stay anchored
-    if (sameContext && prevNodeIdsRef.current.size > 0) {
-      prevNodeIdsRef.current.forEach((id) => {
-        try {
-          const pt = graph.getElementPosition(id);
-          if (Array.isArray(pt) && Number.isFinite(pt[0]) && Number.isFinite(pt[1])) {
-            posCacheRef.current.set(id, [pt[0], pt[1]]);
-          }
-        } catch {
-          // node may have been filtered out
-        }
-      });
-    } else {
-      posCacheRef.current.clear();
-      prevNodeIdsRef.current.clear();
-    }
+    const isSameSession =
+      readyRef.current &&
+      lastWorkspaceRef.current === activeWorkspaceId &&
+      lastLayoutRef.current === layoutKey &&
+      prevNodeIdsRef.current.size > 0 &&
+      structureData.nodes.length > 0;
 
     lastWorkspaceRef.current = activeWorkspaceId;
     lastLayoutRef.current = layoutKey;
 
-    // 2. Detect newly added nodes in this step & spawn them near their connected parent anchor
     const currentIds = new Set<string>(structureData.nodes.map((n: any) => n.id));
-    const newlyAdded = new Set<string>();
-    const isIncremental = sameContext && prevNodeIdsRef.current.size > 0;
+    const currentEdgeIds = new Set<string>(structureData.edges.map((e: any) => e.id));
 
-    if (isIncremental) {
-      currentIds.forEach((id) => {
-        if (!prevNodeIdsRef.current.has(id)) newlyAdded.add(id);
-      });
+    if (isSameSession) {
+      // --- INCREMENTAL MODE: Existing nodes NEVER move! Only newly added nodes glide out from their parent ---
+      const runIncremental = async () => {
+        // 1. Refresh current positions of all existing nodes (in case user dragged any)
+        prevNodeIdsRef.current.forEach((id) => {
+          try {
+            const pt = graph.getElementPosition(id);
+            if (Array.isArray(pt) && Number.isFinite(pt[0]) && Number.isFinite(pt[1])) {
+              posCacheRef.current.set(id, [pt[0], pt[1]]);
+            }
+          } catch {
+            // ignore
+          }
+        });
+
+        const removedNodeIds = Array.from(prevNodeIdsRef.current).filter((id) => !currentIds.has(id));
+        const removedEdgeIds = Array.from(prevEdgeIdsRef.current).filter((id) => !currentEdgeIds.has(id));
+        const addedRawNodes = structureData.nodes.filter((n: any) => !prevNodeIdsRef.current.has(n.id));
+        const addedRawEdges = structureData.edges.filter((e: any) => !prevEdgeIdsRef.current.has(e.id));
+        const keptNodes = structureData.nodes.filter((n: any) => prevNodeIdsRef.current.has(n.id));
+
+        // Compute graph centroid so new nodes expand naturally outward
+        const occupied: Array<[number, number]> = [];
+        let sumX = 0;
+        let sumY = 0;
+        posCacheRef.current.forEach((pos, id) => {
+          if (currentIds.has(id)) {
+            occupied.push(pos);
+            sumX += pos[0];
+            sumY += pos[1];
+          }
+        });
+        const centroid: [number, number] =
+          occupied.length > 0 ? [sumX / occupied.length, sumY / occupied.length] : [0, 0];
+
+        // Find parent anchor for each newly added node
+        const parentMap = new Map<string, [number, number]>();
+        for (const e of structureData.edges) {
+          const sPos = posCacheRef.current.get(e.source);
+          const tPos = posCacheRef.current.get(e.target);
+          if (sPos && !prevNodeIdsRef.current.has(e.target) && !parentMap.has(e.target)) {
+            parentMap.set(e.target, sPos);
+          } else if (tPos && !prevNodeIdsRef.current.has(e.source) && !parentMap.has(e.source)) {
+            parentMap.set(e.source, tPos);
+          }
+        }
+
+        const spawnNodes: any[] = [];
+        const targetPositions: Record<string, [number, number]> = {};
+        const siblingCounter = new Map<string, number>();
+
+        addedRawNodes.forEach((n: any, idx: number) => {
+          const anchor = parentMap.get(n.id) || centroid;
+          const anchorKey = `${Math.round(anchor[0])},${Math.round(anchor[1])}`;
+          const slot = siblingCounter.get(anchorKey) || 0;
+          siblingCounter.set(anchorKey, slot + 1);
+
+          const dx = anchor[0] - centroid[0];
+          const dy = anchor[1] - centroid[1];
+          const outwardAngle =
+            Math.hypot(dx, dy) > 10 ? Math.atan2(dy, dx) : (idx * 2 * Math.PI) / Math.max(addedRawNodes.length, 1);
+
+          const target = findFreeSpot(anchor, occupied, outwardAngle, slot, 108);
+          occupied.push(target);
+          posCacheRef.current.set(n.id, target);
+          targetPositions[n.id] = target;
+
+          // Start gently at the parent anchor, then glide cleanly to target
+          spawnNodes.push({
+            ...n,
+            style: { ...n.style, x: anchor[0], y: anchor[1] },
+          });
+        });
+
+        try {
+          if (removedEdgeIds.length > 0 || removedNodeIds.length > 0) {
+            graph.removeData({
+              edges: removedEdgeIds,
+              nodes: removedNodeIds,
+            });
+            removedNodeIds.forEach((id) => posCacheRef.current.delete(id));
+          }
+
+          // Update styling/badges/sizes of existing nodes WITHOUT changing their x/y coordinates
+          if (keptNodes.length > 0) {
+            graph.updateNodeData(
+              keptNodes.map((n: any) => {
+                const { x: _x, y: _y, ...restStyle } = n.style || {};
+                return { id: n.id, data: n.data, style: restStyle };
+              })
+            );
+          }
+
+          if (spawnNodes.length > 0 || addedRawEdges.length > 0) {
+            graph.addData({
+              nodes: spawnNodes,
+              edges: addedRawEdges,
+            });
+          }
+
+          await graph.draw();
+          if (cancelled) return;
+
+          // Smoothly glide ONLY the new nodes out to their clean spots
+          if (Object.keys(targetPositions).length > 0) {
+            await graph.translateElementTo(targetPositions as any, true);
+          }
+
+          if (cancelled) return;
+          prevNodeIdsRef.current = currentIds;
+          prevEdgeIdsRef.current = currentEdgeIds;
+
+          // Only gently pan/zoom viewport if any new node landed outside the visible canvas bounds
+          if (Object.keys(targetPositions).length > 0 && containerRef.current) {
+            const cw = containerRef.current.clientWidth;
+            const ch = containerRef.current.clientHeight;
+            const margin = 72;
+            const outOfBounds = Object.values(targetPositions).some((pt) => {
+              try {
+                const vp = graph.getViewportByCanvas(pt as any);
+                return vp[0] < margin || vp[0] > cw - margin || vp[1] < margin || vp[1] > ch - margin;
+              } catch {
+                return false;
+              }
+            });
+            if (outOfBounds) {
+              await graph.fitView({ padding: 72 } as any, { duration: 420, easing: 'ease-out' } as any);
+            }
+          }
+
+          if (addedRawNodes.length > 0) {
+            const addedSet = new Set<string>(addedRawNodes.map((n: any) => n.id));
+            if (newcomerTimerRef.current) window.clearTimeout(newcomerTimerRef.current);
+            setNewcomerIds(addedSet);
+            newcomerTimerRef.current = window.setTimeout(() => {
+              setNewcomerIds(new Set());
+            }, 1300);
+          }
+
+          syncVisualStates();
+        } catch {
+          // ignore superseded update
+        }
+      };
+
+      runIncremental();
+      return () => {
+        cancelled = true;
+      };
     }
 
-    // Build edge lookup to place newcomer nodes gently around their parent node
-    const parentPosLookup = new Map<string, [number, number]>();
-    if (isIncremental && newlyAdded.size > 0) {
-      for (const e of structureData.edges) {
-        const sCached = posCacheRef.current.get(e.source);
-        const tCached = posCacheRef.current.get(e.target);
-        if (sCached && newlyAdded.has(e.target) && !parentPosLookup.has(e.target)) {
-          parentPosLookup.set(e.target, sCached);
-        } else if (tCached && newlyAdded.has(e.source) && !parentPosLookup.has(e.source)) {
-          parentPosLookup.set(e.source, tCached);
-        }
-      }
-    }
+    // --- FULL LAYOUT MODE: Initial load, workspace switch, or explicit relayout ---
+    readyRef.current = false;
+    posCacheRef.current.clear();
+    prevNodeIdsRef.current.clear();
+    prevEdgeIdsRef.current.clear();
 
-    let spawnIdx = 0;
-    const hydratedData = {
-      edges: structureData.edges,
-      nodes: structureData.nodes.map((nodeObj: any) => {
-        const cached = posCacheRef.current.get(nodeObj.id);
-        if (cached) {
-          return {
-            ...nodeObj,
-            style: { ...nodeObj.style, x: cached[0], y: cached[1] },
-          };
-        }
-        const parentPos = parentPosLookup.get(nodeObj.id);
-        if (parentPos) {
-          const angle = (spawnIdx * 1.15) % (Math.PI * 2);
-          spawnIdx += 1;
-          const dist = 78 + (spawnIdx % 3) * 24;
-          return {
-            ...nodeObj,
-            style: {
-              ...nodeObj.style,
-              x: parentPos[0] + Math.cos(angle) * dist,
-              y: parentPos[1] + Math.sin(angle) * dist,
-            },
-          };
-        }
-        return nodeObj;
-      }),
-    };
-
-    const run = async () => {
+    const runFull = async () => {
       try {
         graph.stopLayout();
       } catch {
         // ignore
       }
-      graph.setLayout(buildLayoutConfig(layoutType, hydratedData.nodes.length, isIncremental));
-      graph.setData(hydratedData as any);
+      graph.setLayout(buildLayoutConfig(layoutType, structureData.nodes.length, false));
+      graph.setData(structureData as any);
       try {
         await graph.render();
         if (cancelled) return;
         readyRef.current = true;
         prevNodeIdsRef.current = currentIds;
+        prevEdgeIdsRef.current = currentEdgeIds;
 
-        // Cache freshly computed positions
         currentIds.forEach((id) => {
           try {
             const pt = graph.getElementPosition(id);
@@ -895,30 +1024,16 @@ export const GraphCanvas: React.FC = () => {
           }
         });
 
-        // Smooth camera pan/zoom fitView
-        if (hydratedData.nodes.length > 0) {
-          await graph.fitView(
-            { padding: 64 } as any,
-            { duration: 480, easing: 'ease-out' } as any
-          );
+        if (structureData.nodes.length > 0) {
+          await graph.fitView({ padding: 72 } as any);
         }
-
-        // Briefly illuminate newly discovered nodes so growth is crystal clear
-        if (newlyAdded.size > 0) {
-          if (newcomerTimerRef.current) window.clearTimeout(newcomerTimerRef.current);
-          setNewcomerIds(newlyAdded);
-          newcomerTimerRef.current = window.setTimeout(() => {
-            setNewcomerIds(new Set());
-          }, 1450);
-        }
-
         syncVisualStates();
       } catch {
         // ignore superseded render
       }
     };
 
-    run();
+    runFull();
     return () => {
       cancelled = true;
     };
