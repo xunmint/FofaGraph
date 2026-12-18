@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { CanvasEvent, Graph, NodeEvent, type LayoutOptions } from '@antv/g6';
+import { CanvasEvent, EdgeEvent, Graph, NodeEvent, type LayoutOptions } from '@antv/g6';
 import {
   Crosshair,
   GitBranch,
@@ -522,7 +522,8 @@ export const GraphCanvas: React.FC = () => {
           endArrow: true,
           endArrowSize: 5,
           endArrowFill: '#818cf8',
-          labelText: '点击展开',
+          cursor: 'pointer',
+          labelText: `展开 ${c.count} 个端口`,
           labelFill: '#a5b4fc',
           labelOpacity: showEdgeLabels ? 0.85 : 0,
           labelFontSize: 10,
@@ -733,6 +734,21 @@ export const GraphCanvas: React.FC = () => {
       } else {
         setSelectedNodeId(targetId);
       }
+    });
+
+    graph.on(EdgeEvent.CLICK, (evt: any) => {
+      const targetId = evt?.target?.id as string | undefined;
+      if (!targetId || !targetId.startsWith('edge_cluster_')) return;
+      const clusterId = targetId.slice('edge_'.length);
+      const cluster = clusterMapRef.current.get(clusterId);
+      if (!cluster) return;
+      closeContextMenu();
+      setExpandedClusterOwners((prev) => {
+        const next = new Set(prev);
+        next.add(cluster.ownerId);
+        return next;
+      });
+      notify('info', `已展开 ${cluster.ownerLabel} 下的 ${cluster.count} 个端口服务`);
     });
 
     graph.on(NodeEvent.POINTER_ENTER, (evt: any) => {
