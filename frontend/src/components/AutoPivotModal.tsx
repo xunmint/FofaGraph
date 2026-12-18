@@ -527,7 +527,7 @@ export const AutoPivotModal: React.FC = () => {
                     key={d}
                     type="button"
                     onClick={() => setMaxDepth(d)}
-                    className={`rounded-md text-xs font-mono transition ${
+                    className={`rounded-md text-[11px] font-mono whitespace-nowrap transition ${
                       maxDepth === d
                         ? 'bg-zinc-800 text-zinc-100 font-medium shadow-sm'
                         : 'text-zinc-500 hover:text-zinc-300'
