@@ -12,6 +12,7 @@ import {
   Square,
   X,
 } from 'lucide-react';
+import { api } from '../api/client';
 import { useGraphStore } from '../store/useGraphStore';
 import { ALL_NODE_TYPES, ENTITY_META, type NodeType } from '../types/graph';
 
@@ -31,12 +32,15 @@ export const AutoPivotModal: React.FC = () => {
     closeAutoPivotModal,
     activeWorkspaceId,
     nodes,
+    refreshWorkspaces,
+    selectWorkspace,
     reloadGraph,
     notify,
   } = useGraphStore();
 
   const [mode, setMode] = useState<'seed' | 'canvas' | 'node'>('seed');
   const [seedInput, setSeedInput] = useState('');
+  const [createNewWorkspace, setCreateNewWorkspace] = useState(true);
   const [enableUrlProbe, setEnableUrlProbe] = useState(true);
   const [maxDepth, setMaxDepth] = useState(2);
   const [maxSteps, setMaxSteps] = useState(6);
@@ -59,8 +63,10 @@ export const AutoPivotModal: React.FC = () => {
     if (!autoPivotOpen) return;
     if (autoPivotStartNode) {
       setMode('node');
-    } else if (nodes.length > 0 && !seedInput) {
+    } else {
       setMode('seed');
+      // Default to creating a clean new workspace when current canvas already has nodes
+      setCreateNewWorkspace(nodes.length > 0);
     }
     setMinimized(false);
   }, [autoPivotOpen, autoPivotStartNode]);
@@ -99,6 +105,22 @@ export const AutoPivotModal: React.FC = () => {
       return;
     }
 
+    let targetWorkspaceId = activeWorkspaceId;
+    if (mode === 'seed' && createNewWorkspace) {
+      try {
+        const cleanTitle = seedInput.trim().replace(/^https?:\/\//i, '').slice(0, 48);
+        const newWs = await api.createWorkspace(`溯源：${cleanTitle}`, `由一键自动溯源创建，起点：${seedInput.trim()}`);
+        await refreshWorkspaces();
+        await selectWorkspace(newWs.id);
+        targetWorkspaceId = newWs.id;
+      } catch (err: any) {
+        notify('error', err?.message || '自动创建独立项目失败');
+        return;
+      }
+    }
+
+    if (!targetWorkspaceId) return;
+
     setLogs([]);
     setCurrentStep(0);
     setRunning(true);
@@ -123,7 +145,7 @@ export const AutoPivotModal: React.FC = () => {
     }
 
     try {
-      const resp = await fetch(`/api/workspaces/${activeWorkspaceId}/auto-pivot/stream`, {
+      const resp = await fetch(`/api/workspaces/${targetWorkspaceId}/auto-pivot/stream`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
@@ -352,16 +374,30 @@ export const AutoPivotModal: React.FC = () => {
                 placeholder="输入起始目标，例如：https://www.example.com 或 example.com 或 1.2.3.4"
                 className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs font-mono text-slate-100 focus:outline-none focus:border-cyan-500"
               />
-              <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
-                <input
-                  type="checkbox"
-                  disabled={running}
-                  checked={enableUrlProbe}
-                  onChange={(e) => setEnableUrlProbe(e.target.checked)}
-                  className="accent-cyan-500"
-                />
-                若起点是 URL/域名，先执行主动指纹探针（自动提取 Favicon icon_hash 与 TLS 证书再扩线）
-              </label>
+              <div className="space-y-1.5 pt-0.5">
+                {nodes.length > 0 && (
+                  <label className="flex items-center gap-2 text-xs text-cyan-300 cursor-pointer font-medium">
+                    <input
+                      type="checkbox"
+                      disabled={running}
+                      checked={createNewWorkspace}
+                      onChange={(e) => setCreateNewWorkspace(e.target.checked)}
+                      className="accent-cyan-500"
+                    />
+                    自动新建独立项目空间（推荐，避免与当前画布已有 {nodes.length} 个实体混叠）
+                  </label>
+                )}
+                <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    disabled={running}
+                    checked={enableUrlProbe}
+                    onChange={(e) => setEnableUrlProbe(e.target.checked)}
+                    className="accent-cyan-500"
+                  />
+                  若起点是 URL/域名，先执行主动指纹探针（自动提取 Favicon icon_hash 与 TLS 证书再扩线）
+                </label>
+              </div>
             </div>
           )}
 

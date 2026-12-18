@@ -11,11 +11,15 @@ export const SeedModal: React.FC = () => {
     seedModalOpen,
     setSeedModalOpen,
     activeWorkspaceId,
+    nodes,
+    refreshWorkspaces,
+    selectWorkspace,
     reloadGraph,
     notify,
   } = useGraphStore();
 
   const [tab, setTab] = useState<SeedTab>('entity');
+  const [createNewWs, setCreateNewWs] = useState(false);
   const [entityInput, setEntityInput] = useState('');
   const [nodeType, setNodeType] = useState<NodeType | ''>('');
   const [autoExpand, setAutoExpand] = useState(true);
@@ -33,9 +37,23 @@ export const SeedModal: React.FC = () => {
     if (!activeWorkspaceId) return;
     setSubmitting(true);
     try {
+      let targetWsId = activeWorkspaceId;
+      if (createNewWs) {
+        const rawLabel = (tab === 'entity' ? entityInput : tab === 'probe' ? probeUrl : fofaQuery)
+          .trim()
+          .replace(/^https?:\/\//i, '')
+          .slice(0, 42);
+        if (rawLabel) {
+          const newWs = await api.createWorkspace(`项目：${rawLabel}`);
+          await refreshWorkspaces();
+          await selectWorkspace(newWs.id);
+          targetWsId = newWs.id;
+        }
+      }
+
       if (tab === 'entity') {
         if (!entityInput.trim()) return;
-        const res = await api.seedEntity(activeWorkspaceId, {
+        const res = await api.seedEntity(targetWsId, {
           input_value: entityInput.trim(),
           node_type: nodeType || null,
           auto_expand: autoExpand,
@@ -55,7 +73,7 @@ export const SeedModal: React.FC = () => {
         setSeedModalOpen(false);
       } else if (tab === 'probe') {
         if (!probeUrl.trim()) return;
-        const res = await api.seedProbe(activeWorkspaceId, probeUrl.trim());
+        const res = await api.seedProbe(targetWsId, probeUrl.trim());
         await reloadGraph();
         notify(
           'success',
@@ -66,7 +84,7 @@ export const SeedModal: React.FC = () => {
         setSeedModalOpen(false);
       } else {
         if (!fofaQuery.trim()) return;
-        const res = await api.seedQuery(activeWorkspaceId, {
+        const res = await api.seedQuery(targetWsId, {
           query: fofaQuery.trim(),
           size,
           exclude_honeypot: excludeHoneypot,
@@ -278,6 +296,18 @@ export const SeedModal: React.FC = () => {
                 </div>
               </div>
             </div>
+          )}
+
+          {nodes.length > 0 && (
+            <label className="flex items-center gap-2 text-xs text-cyan-300 cursor-pointer pt-1">
+              <input
+                type="checkbox"
+                checked={createNewWs}
+                onChange={(e) => setCreateNewWs(e.target.checked)}
+                className="accent-cyan-500"
+              />
+              新建独立项目空间（不与当前画布已有 {nodes.length} 个实体混合）
+            </label>
           )}
 
           <div className="pt-2 flex justify-end gap-2">
