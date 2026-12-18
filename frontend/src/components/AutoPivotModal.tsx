@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
-  Bot,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
@@ -9,7 +8,9 @@ import {
   Loader2,
   Play,
   ShieldAlert,
+  SlidersHorizontal,
   Square,
+  Workflow,
   X,
 } from 'lucide-react';
 import { api } from '../api/client';
@@ -52,6 +53,7 @@ export const AutoPivotModal: React.FC = () => {
 
   const [running, setRunning] = useState(false);
   const [minimized, setMinimized] = useState(false);
+  const [dockCollapsed, setDockCollapsed] = useState(false);
   const [currentStep, setCurrentStep] = useState(0);
   const [logs, setLogs] = useState<LogEntry[]>([]);
 
@@ -65,10 +67,11 @@ export const AutoPivotModal: React.FC = () => {
       setMode('node');
     } else {
       setMode('seed');
-      // Default to creating a clean new workspace when current canvas already has nodes
       setCreateNewWorkspace(nodes.length > 0);
     }
-    setMinimized(false);
+    if (!running) {
+      setMinimized(false);
+    }
   }, [autoPivotOpen, autoPivotStartNode]);
 
   useEffect(() => {
@@ -80,7 +83,6 @@ export const AutoPivotModal: React.FC = () => {
   const pushLog = (status: LogEntry['status'], message: string, query?: string) => {
     logSeqRef.current += 1;
     setLogs((prev) => {
-      // Mark any previous "running" entries as settled ("info") so historical lines stop spinning
       const settled = prev.map((item) => (item.status === 'running' ? { ...item, status: 'info' as const } : item));
       return [...settled.slice(-120), { id: logSeqRef.current, status, message, query }];
     });
@@ -109,7 +111,7 @@ export const AutoPivotModal: React.FC = () => {
     if (mode === 'seed' && createNewWorkspace) {
       try {
         const cleanTitle = seedInput.trim().replace(/^https?:\/\//i, '').slice(0, 48);
-        const newWs = await api.createWorkspace(`溯源：${cleanTitle}`, `由一键自动溯源创建，起点：${seedInput.trim()}`);
+        const newWs = await api.createWorkspace(`溯源：${cleanTitle}`, `由自动溯源创建，起点：${seedInput.trim()}`);
         await refreshWorkspaces();
         await selectWorkspace(newWs.id);
         targetWorkspaceId = newWs.id;
@@ -124,6 +126,10 @@ export const AutoPivotModal: React.FC = () => {
     setLogs([]);
     setCurrentStep(0);
     setRunning(true);
+    // Automatically collapse to bottom-right live progress dock so user watches the canvas grow unobstructed
+    setMinimized(true);
+    setDockCollapsed(false);
+
     const controller = new AbortController();
     abortRef.current = controller;
 
@@ -200,7 +206,7 @@ export const AutoPivotModal: React.FC = () => {
               notify('error', evt.message || '自动溯源异常');
             }
           } catch {
-            // ignore malformed SSE chunk
+            // ignore malformed chunk
           }
         }
       }
@@ -217,52 +223,105 @@ export const AutoPivotModal: React.FC = () => {
     }
   };
 
-  // Minimized floating dock so user can watch the graph grow live!
+  // Auto-minimized floating live dock (matching minimalist dark zinc theme)
   if (minimized) {
-    const lastLog = logs[logs.length - 1];
+    const pct = running
+      ? Math.min(100, Math.round((currentStep / Math.max(maxSteps, 1)) * 100))
+      : 100;
+    const latestMsg = logs[logs.length - 1]?.message || '准备中…';
+
     return (
-      <div className="fixed bottom-16 right-5 z-50 w-96 bg-panel/95 backdrop-blur-md border border-cyan-500/50 rounded-2xl shadow-2xl p-3.5">
-        <div className="flex items-center justify-between gap-2 mb-2">
-          <div className="flex items-center gap-2 text-xs font-semibold text-cyan-300">
+      <div className="fixed bottom-4 right-4 z-40 w-[410px] max-w-[calc(100vw-2rem)] bg-[#111115]/95 backdrop-blur-md border border-white/[0.1] rounded-xl shadow-2xl overflow-hidden">
+        <div className="h-[2px] w-full bg-white/[0.06]">
+          <div className="h-full bg-zinc-100 transition-all duration-300" style={{ width: `${pct}%` }} />
+        </div>
+
+        <div className="px-3.5 py-2.5 flex items-center justify-between gap-2 border-b border-white/[0.06]">
+          <div className="flex items-center gap-2 min-w-0">
             {running ? (
-              <Loader2 className="w-4 h-4 animate-spin text-cyan-400" />
+              <Loader2 className="w-3.5 h-3.5 text-zinc-200 animate-spin shrink-0" />
             ) : (
-              <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
             )}
-            <span>
-              自动溯源引擎 {running ? `运行中 (${currentStep}/${maxSteps})` : '已结束'}
-            </span>
+            <div className="min-w-0">
+              <div className="text-xs font-medium text-zinc-100 truncate">
+                自动溯源 · {running ? `执行中 ${currentStep}/${maxSteps}` : `已完成 (${currentStep} 步)`}
+              </div>
+              {dockCollapsed && (
+                <div className="text-[11px] text-zinc-500 truncate">{latestMsg}</div>
+              )}
+            </div>
           </div>
-          <div className="flex items-center gap-1">
-            {running && (
+
+          <div className="flex items-center gap-1 shrink-0">
+            {running ? (
               <button
                 onClick={handleStop}
-                className="px-2 py-1 rounded-md bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 text-[11px] flex items-center gap-1"
+                className="h-6 px-2 rounded-md bg-white/[0.06] hover:bg-rose-500/20 text-zinc-300 hover:text-rose-300 text-[11px] flex items-center gap-1 transition"
               >
                 <Square className="w-2.5 h-2.5 fill-current" />
                 停止
               </button>
+            ) : (
+              <button
+                onClick={() => setMinimized(false)}
+                className="h-6 px-2 rounded-md hover:bg-white/[0.06] text-zinc-400 hover:text-zinc-100 text-[11px] flex items-center gap-1 transition"
+                title="打开配置面板"
+              >
+                <SlidersHorizontal className="w-3 h-3" />
+                配置
+              </button>
             )}
+
             <button
-              onClick={() => setMinimized(false)}
-              className="p-1 rounded-md text-slate-400 hover:text-white hover:bg-slate-800"
-              title="展开面板"
+              onClick={() => setDockCollapsed((v) => !v)}
+              className="h-6 w-6 rounded-md hover:bg-white/[0.06] text-zinc-400 hover:text-zinc-100 flex items-center justify-center transition"
+              title={dockCollapsed ? '展开日志' : '折叠日志'}
             >
-              <ChevronUp className="w-4 h-4" />
+              {dockCollapsed ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
             </button>
+
             {!running && (
               <button
                 onClick={closeAutoPivotModal}
-                className="p-1 rounded-md text-slate-400 hover:text-white hover:bg-slate-800"
+                className="h-6 w-6 rounded-md hover:bg-white/[0.06] text-zinc-500 hover:text-zinc-100 flex items-center justify-center transition"
+                title="关闭"
               >
-                <X className="w-4 h-4" />
+                <X className="w-3.5 h-3.5" />
               </button>
             )}
           </div>
         </div>
-        {lastLog && (
-          <div className="text-[11px] text-slate-300 bg-slate-950/80 border border-slate-800 rounded-lg px-2.5 py-2 truncate">
-            {lastLog.message}
+
+        {!dockCollapsed && (
+          <div className="px-3.5 py-2.5 max-h-56 overflow-y-auto space-y-2 font-mono text-[11px]">
+            {logs.map((entry) => (
+              <div key={entry.id} className="animate-fade-in-up flex items-start gap-2 leading-relaxed">
+                {entry.status === 'success' && <CheckCircle2 className="w-3 h-3 text-emerald-400 shrink-0 mt-0.5" />}
+                {entry.status === 'running' && <Loader2 className="w-3 h-3 text-zinc-300 animate-spin shrink-0 mt-0.5" />}
+                {entry.status === 'skipped' && <ShieldAlert className="w-3 h-3 text-amber-400 shrink-0 mt-0.5" />}
+                {entry.status === 'warning' && <AlertTriangle className="w-3 h-3 text-amber-400 shrink-0 mt-0.5" />}
+                {entry.status === 'error' && <AlertTriangle className="w-3 h-3 text-rose-400 shrink-0 mt-0.5" />}
+                {entry.status === 'info' && <Info className="w-3 h-3 text-zinc-500 shrink-0 mt-0.5" />}
+                <div className="min-w-0">
+                  <div
+                    className={
+                      entry.status === 'success'
+                        ? 'text-zinc-100'
+                        : entry.status === 'skipped' || entry.status === 'warning'
+                        ? 'text-amber-300/90'
+                        : entry.status === 'error'
+                        ? 'text-rose-300'
+                        : 'text-zinc-400'
+                    }
+                  >
+                    {entry.message}
+                  </div>
+                  {entry.query && <div className="text-[10px] text-zinc-500 truncate mt-0.5">{entry.query}</div>}
+                </div>
+              </div>
+            ))}
+            <div ref={logEndRef} />
           </div>
         )}
       </div>
@@ -270,216 +329,166 @@ export const AutoPivotModal: React.FC = () => {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-sm p-4">
-      <div className="w-full max-w-2xl bg-panel border border-cyan-500/40 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+      <div className="w-full max-w-xl bg-[#111115] border border-white/[0.1] rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
         {/* Header */}
-        <div className="px-5 py-4 border-b border-slate-800 bg-gradient-to-r from-cyan-500/10 via-blue-500/5 to-transparent flex items-center justify-between">
+        <div className="px-5 py-4 border-b border-white/[0.07] flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-cyan-400 to-blue-600 flex items-center justify-center shadow-lg shadow-cyan-500/20">
-              <Bot className="w-5 h-5 text-slate-950" />
+            <div className="w-8 h-8 rounded-lg bg-white/[0.06] border border-white/[0.08] flex items-center justify-center">
+              <Workflow className="w-4 h-4 text-zinc-100" />
             </div>
             <div>
-              <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                <span>一键自动多跳溯源（Auto-Pivot）</span>
-                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/40">
-                  智能防爆
-                </span>
-              </h3>
-              <p className="text-xs text-slate-400">
-                按信号纯度自动编排 FOFA 多轮拓线，自动跳过 CDN/噪音与超高命中爆图节点
-              </p>
+              <h3 className="text-sm font-semibold text-zinc-100">自动多跳溯源</h3>
+              <p className="text-xs text-zinc-500">按信号纯度自动编排 FOFA 拓线，内置噪音与防爆拦截护栏</p>
             </div>
           </div>
 
-          <div className="flex items-center gap-1">
-            {(running || logs.length > 0) && (
-              <button
-                onClick={() => setMinimized(true)}
-                className="px-2.5 py-1.5 rounded-lg text-xs text-cyan-300 hover:bg-slate-800 flex items-center gap-1"
-                title="收起到右下角，实时观看画布生长"
-              >
-                <ChevronDown className="w-3.5 h-3.5" />
-                收起看画布
-              </button>
-            )}
-            <button
-              onClick={() => {
-                if (running) {
-                  setMinimized(true);
-                } else {
-                  closeAutoPivotModal();
-                }
-              }}
-              className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
+          <button
+            onClick={closeAutoPivotModal}
+            className="p-1.5 rounded-md text-zinc-500 hover:text-zinc-100 hover:bg-white/[0.06] transition"
+          >
+            <X className="w-4 h-4" />
+          </button>
         </div>
 
         <div className="p-5 overflow-y-auto space-y-4">
-          {/* Start Mode Selector */}
-          <div className="grid grid-cols-3 gap-2 text-xs">
+          {/* Start Mode Segmented Selector */}
+          <div className="grid grid-cols-3 p-0.5 rounded-lg bg-white/[0.04] border border-white/[0.07] text-xs">
             <button
               type="button"
-              disabled={running}
               onClick={() => setMode('seed')}
-              className={`px-3 py-2 rounded-xl border text-left transition ${
-                mode === 'seed'
-                  ? 'bg-cyan-500/15 border-cyan-500/60 text-cyan-200'
-                  : 'bg-surface/60 border-slate-800 text-slate-400 hover:text-slate-200'
+              className={`py-1.5 rounded-md font-medium transition ${
+                mode === 'seed' ? 'bg-zinc-800 text-zinc-100 shadow-sm' : 'text-zinc-500 hover:text-zinc-300'
               }`}
             >
-              <div className="font-semibold">输入新起点</div>
-              <div className="text-[10px] opacity-80">域名 / URL / IP / 证书</div>
+              输入新起点
             </button>
-
             <button
               type="button"
-              disabled={running || nodes.length === 0}
+              disabled={nodes.length === 0}
               onClick={() => setMode('canvas')}
-              className={`px-3 py-2 rounded-xl border text-left transition disabled:opacity-40 ${
-                mode === 'canvas'
-                  ? 'bg-cyan-500/15 border-cyan-500/60 text-cyan-200'
-                  : 'bg-surface/60 border-slate-800 text-slate-400 hover:text-slate-200'
+              className={`py-1.5 rounded-md font-medium transition disabled:opacity-35 ${
+                mode === 'canvas' ? 'bg-zinc-800 text-zinc-100 shadow-sm' : 'text-zinc-500 hover:text-zinc-300'
               }`}
             >
-              <div className="font-semibold">从当前画布继续</div>
-              <div className="text-[10px] opacity-80">基于现有 {nodes.length} 个实体扩线</div>
+              从当前画布 ({nodes.length})
             </button>
-
             <button
               type="button"
-              disabled={running || !autoPivotStartNode}
+              disabled={!autoPivotStartNode}
               onClick={() => setMode('node')}
-              className={`px-3 py-2 rounded-xl border text-left transition disabled:opacity-40 ${
-                mode === 'node'
-                  ? 'bg-cyan-500/15 border-cyan-500/60 text-cyan-200'
-                  : 'bg-surface/60 border-slate-800 text-slate-400 hover:text-slate-200'
+              className={`py-1.5 rounded-md font-medium truncate px-2 transition disabled:opacity-35 ${
+                mode === 'node' ? 'bg-zinc-800 text-zinc-100 shadow-sm' : 'text-zinc-500 hover:text-zinc-300'
               }`}
             >
-              <div className="font-semibold">从指定节点扩散</div>
-              <div className="text-[10px] opacity-80 truncate">
-                {autoPivotStartNode ? autoPivotStartNode.value : '右键节点可选'}
-              </div>
+              {autoPivotStartNode ? `节点: ${autoPivotStartNode.value}` : '从指定节点'}
             </button>
           </div>
 
           {mode === 'seed' && (
-            <div className="space-y-2">
+            <div className="space-y-2.5">
               <input
-                disabled={running}
+                autoFocus
                 value={seedInput}
                 onChange={(e) => setSeedInput(e.target.value)}
-                placeholder="输入起始目标，例如：https://www.example.com 或 example.com 或 1.2.3.4"
-                className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs font-mono text-slate-100 focus:outline-none focus:border-cyan-500"
+                placeholder="输入域名、URL、IP、证书或 Favicon 哈希…"
+                className="w-full h-9 bg-zinc-950 border border-white/[0.1] rounded-lg px-3 text-xs font-mono text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-zinc-500"
               />
-              <div className="space-y-1.5 pt-0.5">
+              <div className="space-y-1.5">
                 {nodes.length > 0 && (
-                  <label className="flex items-center gap-2 text-xs text-cyan-300 cursor-pointer font-medium">
+                  <label className="flex items-center gap-2 text-xs text-zinc-200 cursor-pointer">
                     <input
                       type="checkbox"
-                      disabled={running}
                       checked={createNewWorkspace}
                       onChange={(e) => setCreateNewWorkspace(e.target.checked)}
-                      className="accent-cyan-500"
+                      className="accent-zinc-100"
                     />
-                    自动新建独立项目空间（推荐，避免与当前画布已有 {nodes.length} 个实体混叠）
+                    自动新建独立项目空间（避免与当前画布 {nodes.length} 个实体混叠）
                   </label>
                 )}
-                <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+                <label className="flex items-center gap-2 text-xs text-zinc-400 cursor-pointer">
                   <input
                     type="checkbox"
-                    disabled={running}
                     checked={enableUrlProbe}
                     onChange={(e) => setEnableUrlProbe(e.target.checked)}
-                    className="accent-cyan-500"
+                    className="accent-zinc-100"
                   />
-                  若起点是 URL/域名，先执行主动指纹探针（自动提取 Favicon icon_hash 与 TLS 证书再扩线）
+                  若起点为 URL/域名，先执行主动探针提取 Favicon 与 TLS 证书
                 </label>
               </div>
             </div>
           )}
 
           {/* Guardrails Grid */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-950/70 border border-slate-800 rounded-xl p-3.5 text-xs">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 bg-white/[0.02] border border-white/[0.06] rounded-xl p-3 text-xs">
             <div>
-              <label className="block text-slate-400 mb-1">最大跳数 (Depth)</label>
+              <label className="block text-[11px] text-zinc-500 mb-1">最大跳数</label>
               <select
-                disabled={running}
                 value={maxDepth}
                 onChange={(e) => setMaxDepth(Number(e.target.value))}
-                className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-slate-100 font-mono"
+                className="w-full h-8 bg-zinc-950 border border-white/[0.08] rounded-md px-2 text-zinc-100 font-mono text-xs"
               >
-                <option value={1}>1 跳（精准）</option>
-                <option value={2}>2 跳（推荐）</option>
-                <option value={3}>3 跳（深度）</option>
+                <option value={1}>1 跳</option>
+                <option value={2}>2 跳</option>
+                <option value={3}>3 跳</option>
               </select>
             </div>
-
             <div>
-              <label className="block text-slate-400 mb-1">最多拓线步数</label>
+              <label className="block text-[11px] text-zinc-500 mb-1">最多步数</label>
               <input
                 type="number"
-                disabled={running}
                 min={1}
                 max={20}
                 value={maxSteps}
                 onChange={(e) => setMaxSteps(Number(e.target.value))}
-                className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-slate-100 font-mono"
+                className="w-full h-8 bg-zinc-950 border border-white/[0.08] rounded-md px-2.5 text-zinc-100 font-mono text-xs"
               />
             </div>
-
             <div>
-              <label className="block text-slate-400 mb-1">单步最多拉取</label>
+              <label className="block text-[11px] text-zinc-500 mb-1">单步拉取</label>
               <input
                 type="number"
-                disabled={running}
                 min={5}
                 max={200}
                 value={perStepSize}
                 onChange={(e) => setPerStepSize(Number(e.target.value))}
-                className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-slate-100 font-mono"
+                className="w-full h-8 bg-zinc-950 border border-white/[0.08] rounded-md px-2.5 text-zinc-100 font-mono text-xs"
               />
             </div>
-
             <div>
-              <label className="block text-slate-400 mb-1">防爆跳过阈值</label>
+              <label className="block text-[11px] text-zinc-500 mb-1">防爆阈值</label>
               <input
                 type="number"
-                disabled={running}
                 min={10}
                 max={50000}
                 step={50}
                 value={maxPivotHits}
                 onChange={(e) => setMaxPivotHits(Number(e.target.value))}
-                className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-amber-300 font-mono"
+                className="w-full h-8 bg-zinc-950 border border-white/[0.08] rounded-md px-2.5 text-amber-300 font-mono text-xs"
               />
             </div>
           </div>
 
           {/* Allowed Entity Types */}
           <div>
-            <div className="flex items-center justify-between mb-1.5 text-xs">
-              <span className="text-slate-300 font-medium">允许自动展开的实体维度（高信号优先）</span>
-              <div className="flex items-center gap-4 text-slate-400">
+            <div className="flex items-center justify-between mb-2 text-xs">
+              <span className="text-[11px] font-medium text-zinc-500">自动展开维度</span>
+              <div className="flex items-center gap-4 text-zinc-400 text-[11px]">
                 <label className="flex items-center gap-1.5 cursor-pointer">
                   <input
                     type="checkbox"
-                    disabled={running}
                     checked={skipNoise}
                     onChange={(e) => setSkipNoise(e.target.checked)}
-                    className="accent-cyan-500"
+                    className="accent-zinc-100"
                   />
                   跳过 CDN/噪音
                 </label>
                 <label className="flex items-center gap-1.5 cursor-pointer">
                   <input
                     type="checkbox"
-                    disabled={running}
                     checked={excludeHoneypot}
                     onChange={(e) => setExcludeHoneypot(e.target.checked)}
-                    className="accent-cyan-500"
+                    className="accent-zinc-100"
                   />
                   排除蜜罐
                 </label>
@@ -493,94 +502,42 @@ export const AutoPivotModal: React.FC = () => {
                   <button
                     key={t}
                     type="button"
-                    disabled={running}
                     onClick={() => toggleAllowedType(t)}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] border transition ${
+                    className={`px-2.5 py-1 rounded-md text-[11px] border flex items-center gap-1.5 transition ${
                       active
-                        ? `${meta.badgeBg} font-medium`
-                        : 'bg-slate-950 border-slate-800 text-slate-500 hover:text-slate-300'
+                        ? 'bg-white/[0.08] border-white/[0.16] text-zinc-100'
+                        : 'bg-transparent border-white/[0.06] text-zinc-500 hover:text-zinc-300'
                     }`}
                   >
+                    <span
+                      className={`w-1.5 h-1.5 rounded-full ${active ? 'opacity-100' : 'opacity-30'}`}
+                      style={{ backgroundColor: meta.stroke }}
+                    />
                     {meta.label}
                   </button>
                 );
               })}
             </div>
           </div>
-
-          {/* Live Execution Timeline */}
-          {logs.length > 0 && (
-            <div className="rounded-xl bg-slate-950 border border-slate-800 overflow-hidden">
-              <div className="px-3 py-2 border-b border-slate-800 bg-slate-900/70 flex items-center justify-between text-[11px]">
-                <span className="text-slate-300 font-semibold">实时溯源进度日志</span>
-                <span className="font-mono text-cyan-400">
-                  已执行 {currentStep} / {maxSteps} 步
-                </span>
-              </div>
-              <div className="p-3 max-h-52 overflow-y-auto space-y-1.5 font-mono text-[11px]">
-                {logs.map((entry) => (
-                  <div key={entry.id} className="flex items-start gap-2 leading-relaxed">
-                    {entry.status === 'success' && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />}
-                    {entry.status === 'running' && <Loader2 className="w-3.5 h-3.5 text-cyan-400 animate-spin shrink-0 mt-0.5" />}
-                    {entry.status === 'skipped' && <ShieldAlert className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />}
-                    {entry.status === 'warning' && <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />}
-                    {entry.status === 'error' && <AlertTriangle className="w-3.5 h-3.5 text-rose-400 shrink-0 mt-0.5" />}
-                    {entry.status === 'info' && <Info className="w-3.5 h-3.5 text-sky-400 shrink-0 mt-0.5" />}
-                    <div className="min-w-0">
-                      <div
-                        className={
-                          entry.status === 'success'
-                            ? 'text-emerald-200'
-                            : entry.status === 'skipped' || entry.status === 'warning'
-                            ? 'text-amber-200'
-                            : entry.status === 'error'
-                            ? 'text-rose-300'
-                            : 'text-slate-300'
-                        }
-                      >
-                        {entry.message}
-                      </div>
-                      {entry.query && <div className="text-[10px] text-slate-500 truncate">FOFA: {entry.query}</div>}
-                    </div>
-                  </div>
-                ))}
-                <div ref={logEndRef} />
-              </div>
-            </div>
-          )}
         </div>
 
         {/* Footer */}
-        <div className="px-5 py-3.5 border-t border-slate-800 bg-slate-900/60 flex items-center justify-between">
-          <span className="text-[11px] text-slate-500">
-            提示：开始后可点击右上角「收起看画布」，边跑边看图谱实时生长。
-          </span>
+        <div className="px-5 py-3.5 border-t border-white/[0.07] flex items-center justify-between">
+          <span className="text-[11px] text-zinc-500">启动后自动收起至右下角，便于实时观看画布生长</span>
           <div className="flex items-center gap-2">
-            {running ? (
-              <button
-                onClick={handleStop}
-                className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-rose-500 hover:bg-rose-400 text-white font-semibold text-xs"
-              >
-                <Square className="w-3.5 h-3.5 fill-current" />
-                立即停止
-              </button>
-            ) : (
-              <>
-                <button
-                  onClick={closeAutoPivotModal}
-                  className="px-4 py-2 rounded-lg text-xs text-slate-300 hover:bg-slate-800"
-                >
-                  关闭
-                </button>
-                <button
-                  onClick={handleStart}
-                  className="flex items-center gap-1.5 px-5 py-2 rounded-lg bg-gradient-to-r from-cyan-500 to-blue-500 hover:from-cyan-400 hover:to-blue-400 text-slate-950 font-bold text-xs shadow-lg shadow-cyan-500/25"
-                >
-                  <Play className="w-3.5 h-3.5 fill-current" />
-                  开始一键自动溯源
-                </button>
-              </>
-            )}
+            <button
+              onClick={closeAutoPivotModal}
+              className="h-8 px-3.5 rounded-lg text-xs text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.06] transition"
+            >
+              取消
+            </button>
+            <button
+              onClick={handleStart}
+              className="h-8 px-4 rounded-lg bg-zinc-100 hover:bg-white text-zinc-950 font-medium text-xs flex items-center gap-1.5 transition"
+            >
+              <Play className="w-3 h-3 fill-current" />
+              开始自动溯源
+            </button>
           </div>
         </div>
       </div>
