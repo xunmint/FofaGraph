@@ -73,7 +73,11 @@ export const AutoPivotModal: React.FC = () => {
 
   const pushLog = (status: LogEntry['status'], message: string, query?: string) => {
     logSeqRef.current += 1;
-    setLogs((prev) => [...prev.slice(-120), { id: logSeqRef.current, status, message, query }]);
+    setLogs((prev) => {
+      // Mark any previous "running" entries as settled ("info") so historical lines stop spinning
+      const settled = prev.map((item) => (item.status === 'running' ? { ...item, status: 'info' as const } : item));
+      return [...settled.slice(-120), { id: logSeqRef.current, status, message, query }];
+    });
   };
 
   const toggleAllowedType = (t: NodeType) => {
@@ -187,6 +191,7 @@ export const AutoPivotModal: React.FC = () => {
     } finally {
       abortRef.current = null;
       setRunning(false);
+      setLogs((prev) => prev.map((item) => (item.status === 'running' ? { ...item, status: 'info' as const } : item)));
     }
   };
 
