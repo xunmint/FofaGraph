@@ -569,7 +569,7 @@ export function createStaticWorkspace(name: string, description = ''): Workspace
 export function createFullStaticDemoWorkspace(): Workspace {
   const ws = createStaticWorkspace(
     '演示案例：跨境仿冒基础设施同源溯源',
-    'GitHub Pages 在线只读沙箱：从 1 个套用 CDN 的可疑域名出发，3 跳还原跨洲际同源基础设施。'
+    '在线交互演示沙箱：从 1 个套用 CDN 的可疑域名出发，3 跳还原跨洲际同源基础设施。'
   );
   for (const st of buildStaticDemoStages()) {
     ingestStaticStage(ws.id, st);
@@ -583,7 +583,7 @@ export function getStaticKeyIdMap(wsId: string): Record<string, string> {
 
 export function listStaticWorkspaces(): Workspace[] {
   if (workspacesMap.size === 0) {
-    createFullStaticDemoWorkspace();
+    createStaticWorkspace('默认工作空间', '在线交互演示工作台');
   }
   return Array.from(workspacesMap.values())
     .map((v) => ({ ...v.workspace }))
@@ -666,7 +666,7 @@ export function previewStaticPivot(wsId: string, nodeId: string, action: string)
     endpoint: opt?.endpoint || 'search',
     estimated_total: 12,
     risk_level: 'safe',
-    risk_message: '当前为 GitHub Pages 在线沙箱演示模式。本地部署并配置你的 FOFA API Key 后，即可实时调用 FOFA 全网数据展开。',
+    risk_message: '当前为在线沙箱演示模式。本地部署并配置你的 FOFA API Key 后，即可实时调用 FOFA 全网数据展开。',
     noise_warning: '',
     top_countries: [
       { name: 'Singapore', count: 6 },
@@ -797,7 +797,7 @@ export function exportStaticText(wsId: string, fmt: 'json' | 'graphml' | 'md'): 
     `# FofaGraph 基础设施关联溯源报告 — ${g.workspace.name}`,
     '',
     `> 生成时间：${nowIso()}`,
-    '> 模式：Online Interactive Demo (GitHub Pages)',
+    '> 模式：Online Interactive Demo (Cloudflare Pages)',
     '',
     '## 1. 关联图谱概览',
     '',
