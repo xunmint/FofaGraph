@@ -399,14 +399,14 @@ export const GraphCanvas: React.FC = () => {
         stroke: strokeColor,
         opacity: 1,
         iconOpacity: 1,
-        lineWidth: isHub ? 3 : n.is_noise ? 2.5 : 2,
+        lineWidth: isHub ? 2.5 : n.is_noise ? 2 : 1.8,
         lineDash: n.is_noise ? [4, 3] : undefined,
         halo: isHub,
         haloStroke: strokeColor,
-        haloLineWidth: isHub ? 10 : 0,
-        haloStrokeOpacity: isHub ? 0.16 : 0,
+        haloLineWidth: isHub ? 5 : 0,
+        haloStrokeOpacity: isHub ? 0.11 : 0,
         shadowColor: strokeColor,
-        shadowBlur: isHub ? 18 : 8,
+        shadowBlur: isHub ? 10 : 0,
         labelText: formatSmartLabel(n),
         labelFill: isHub ? '#f8fafc' : isLeafSvc ? '#94a3b8' : '#cbd5e1',
         labelOpacity: 1,
@@ -623,46 +623,47 @@ export const GraphCanvas: React.FC = () => {
         type: 'circle',
         state: {
           selected: {
-            lineWidth: 3.5,
-            stroke: '#22d3ee',
-            shadowColor: '#22d3ee',
-            shadowBlur: 24,
+            lineWidth: 2.5,
+            stroke: '#f4f4f5',
+            shadowColor: 'rgba(255, 255, 255, 0.35)',
+            shadowBlur: 12,
             halo: true,
-            haloStroke: '#22d3ee',
-            haloLineWidth: 14,
-            haloStrokeOpacity: 0.25,
+            haloStroke: '#ffffff',
+            haloLineWidth: 5,
+            haloStrokeOpacity: 0.14,
           },
           newcomer: {
-            lineWidth: 3.2,
-            stroke: '#e0f2fe',
-            shadowColor: '#38bdf8',
-            shadowBlur: 28,
+            lineWidth: 2.4,
             halo: true,
-            haloStroke: '#38bdf8',
-            haloLineWidth: 18,
-            haloStrokeOpacity: 0.32,
+            haloLineWidth: 6,
+            haloStrokeOpacity: 0.15,
+            shadowBlur: 12,
             labelFill: '#ffffff',
           },
           focus: {
-            lineWidth: 3,
-            shadowBlur: 22,
+            lineWidth: 2.5,
+            shadowBlur: 12,
             labelFill: '#ffffff',
             labelOpacity: 1,
             opacity: 1,
           },
           path: {
-            lineWidth: 3.5,
-            stroke: '#22d3ee',
-            shadowColor: '#22d3ee',
-            shadowBlur: 26,
+            lineWidth: 2.8,
+            stroke: '#f4f4f5',
+            shadowColor: 'rgba(255, 255, 255, 0.3)',
+            shadowBlur: 12,
+            halo: true,
+            haloStroke: '#e4e4e7',
+            haloLineWidth: 5,
+            haloStrokeOpacity: 0.14,
             opacity: 1,
             labelOpacity: 1,
           },
           search: {
-            lineWidth: 3.5,
-            stroke: '#facc15',
-            shadowColor: '#facc15',
-            shadowBlur: 24,
+            lineWidth: 2.8,
+            stroke: '#fbbf24',
+            shadowColor: 'rgba(251, 191, 36, 0.35)',
+            shadowBlur: 12,
             opacity: 1,
             labelOpacity: 1,
           },
@@ -954,13 +955,14 @@ export const GraphCanvas: React.FC = () => {
           await graph.draw();
           if (cancelled) return;
 
-          // Custom 60fps RAF ease-out glide + fade-in ONLY for newly added nodes (existing nodes stay 100% still)
+          // Custom 60fps RAF ease-out glide + subtle scale & fade-in ONLY for newly added nodes
           const animItems = spawnNodes.map((n: any) => ({
             id: n.id as string,
             fromX: n.style.x as number,
             fromY: n.style.y as number,
             toX: targetPositions[n.id][0],
             toY: targetPositions[n.id][1],
+            targetSize: (n.style.size as number) || 36,
           }));
 
           if (animItems.length > 0) {
@@ -975,9 +977,9 @@ export const GraphCanvas: React.FC = () => {
                   return;
                 }
                 const rawT = Math.min(1, (now - startTime) / duration);
-                // Smooth cubic ease-out
                 const eased = 1 - Math.pow(1 - rawT, 3);
                 const alpha = 0.15 + 0.85 * eased;
+                const scaleFactor = 0.78 + 0.22 * eased;
 
                 try {
                   graph.updateNodeData(
@@ -986,6 +988,7 @@ export const GraphCanvas: React.FC = () => {
                       style: {
                         x: it.fromX + (it.toX - it.fromX) * eased,
                         y: it.fromY + (it.toY - it.fromY) * eased,
+                        size: Math.round(it.targetSize * scaleFactor),
                         opacity: alpha,
                         iconOpacity: alpha,
                         labelOpacity: rawT > 0.35 ? Math.min(1, (rawT - 0.35) / 0.65) : 0,
