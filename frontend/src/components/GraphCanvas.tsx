@@ -615,11 +615,8 @@ export const GraphCanvas: React.FC = () => {
       container: el,
       width: el.clientWidth || 800,
       height: el.clientHeight || 600,
-      padding: 64,
-      animation: {
-        duration: 360,
-        easing: 'ease-out',
-      },
+      padding: [72, 72, 72, 72],
+      animation: false,
       behaviors: ['drag-canvas', 'zoom-canvas', 'drag-element'],
       node: {
         type: 'circle',
@@ -944,7 +941,7 @@ export const GraphCanvas: React.FC = () => {
           await graph.draw();
           if (cancelled) return;
 
-          // Smoothly glide ONLY the new nodes out to their clean spots
+          // Smoothly glide ONLY the new nodes out from their parent while existing nodes stay 100% still
           if (Object.keys(targetPositions).length > 0) {
             await graph.translateElementTo(targetPositions as any, true);
           }
@@ -953,22 +950,9 @@ export const GraphCanvas: React.FC = () => {
           prevNodeIdsRef.current = currentIds;
           prevEdgeIdsRef.current = currentEdgeIds;
 
-          // Only gently pan/zoom viewport if any new node landed outside the visible canvas bounds
-          if (Object.keys(targetPositions).length > 0 && containerRef.current) {
-            const cw = containerRef.current.clientWidth;
-            const ch = containerRef.current.clientHeight;
-            const margin = 72;
-            const outOfBounds = Object.values(targetPositions).some((pt) => {
-              try {
-                const vp = graph.getViewportByCanvas(pt as any);
-                return vp[0] < margin || vp[0] > cw - margin || vp[1] < margin || vp[1] > ch - margin;
-              } catch {
-                return false;
-              }
-            });
-            if (outOfBounds) {
-              await graph.fitView({ padding: 72 } as any, { duration: 420, easing: 'ease-out' } as any);
-            }
+          // Only adapt zoom silently if new nodes genuinely overflow the viewport (never pan/slide whole graph unnecessarily)
+          if (Object.keys(targetPositions).length > 0) {
+            await graph.fitView({ when: 'overflow', direction: 'both' }, false);
           }
 
           if (addedRawNodes.length > 0) {
@@ -1025,7 +1009,13 @@ export const GraphCanvas: React.FC = () => {
         });
 
         if (structureData.nodes.length > 0) {
-          await graph.fitView({ padding: 72 } as any);
+          // Instant centered fit with ZERO whole-graph slide; keep small starter graphs at natural 1x scale so later steps have room to grow
+          if (structureData.nodes.length <= 8) {
+            await graph.zoomTo(1, false);
+            await graph.fitCenter(false);
+          } else {
+            await graph.fitView({ when: 'always', direction: 'both' }, false);
+          }
         }
         syncVisualStates();
       } catch {
@@ -1057,9 +1047,9 @@ export const GraphCanvas: React.FC = () => {
     }
   }, [focusNodeId]);
 
-  const handleZoomIn = () => graphRef.current?.zoomBy(1.2, true);
-  const handleZoomOut = () => graphRef.current?.zoomBy(0.82, true);
-  const handleFitView = () => graphRef.current?.fitView();
+  const handleZoomIn = () => graphRef.current?.zoomBy(1.2, false);
+  const handleZoomOut = () => graphRef.current?.zoomBy(0.82, false);
+  const handleFitView = () => graphRef.current?.fitView({ when: 'always', direction: 'both' }, false);
 
   const totalFoldedCount = clusters.reduce((sum, c) => sum + c.count, 0);
 
