@@ -6,9 +6,9 @@ import {
   Maximize2,
   RefreshCw,
   Route,
+  X,
   ZoomIn,
   ZoomOut,
-  X,
 } from 'lucide-react';
 import { useGraphStore } from '../store/useGraphStore';
 import { ENTITY_META, type GraphNode, type LayoutType } from '../types/graph';
@@ -17,36 +17,42 @@ function buildLayoutConfig(layoutType: LayoutType): LayoutOptions {
   switch (layoutType) {
     case 'dagre':
       return {
-        type: 'dagre',
+        type: 'antv-dagre',
         rankdir: 'LR',
-        nodesep: 42,
-        ranksep: 90,
+        nodesep: 48,
+        ranksep: 96,
+        preLayout: true,
       };
     case 'radial':
       return {
         type: 'radial',
-        unitRadius: 130,
+        unitRadius: 150,
         preventOverlap: true,
-        nodeSize: 56,
+        nodeSize: 78,
         strictRadial: false,
+        preLayout: true,
       };
     case 'concentric':
       return {
         type: 'concentric',
         preventOverlap: true,
-        nodeSize: 60,
-        minNodeSpacing: 44,
+        nodeSize: 80,
+        minNodeSpacing: 52,
         equidistant: false,
+        preLayout: true,
       };
     case 'force':
     default:
       return {
-        type: 'd3-force',
+        type: 'fruchterman',
+        gravity: 6,
+        speed: 5,
+        maxIteration: 450,
+        clustering: false,
         preventOverlap: true,
-        collide: { radius: 48, strength: 0.8 },
-        link: { distance: 135, strength: 0.5 },
-        manyBody: { strength: -340 },
-      };
+        nodeSize: 82,
+        preLayout: true,
+      } as LayoutOptions;
   }
 }
 
@@ -59,6 +65,7 @@ export const GraphCanvas: React.FC = () => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const graphRef = useRef<Graph | null>(null);
   const nodeMapRef = useRef<Map<string, GraphNode>>(new Map());
+  const readyRef = useRef<boolean>(false);
 
   const {
     nodes,
@@ -83,7 +90,7 @@ export const GraphCanvas: React.FC = () => {
     notify,
   } = useGraphStore();
 
-  // Compute filtered nodes & edges
+  // Compute filtered nodes & edges (pure structural view)
   const { filteredNodes, filteredEdges } = useMemo(() => {
     const fNodes = nodes.filter((n) => {
       if (!visibleTypes[n.node_type]) return false;
@@ -101,32 +108,23 @@ export const GraphCanvas: React.FC = () => {
     nodeMapRef.current = map;
   }, [filteredNodes]);
 
-  // Convert domain graph data into AntV G6 v5 GraphData
-  const g6Data = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    const pathNodeSet = new Set(activePath?.found ? activePath.node_ids : []);
-    const pathEdgeSet = new Set(activePath?.found ? activePath.edge_ids : []);
-    const hasPath = pathNodeSet.size > 0;
+  // Build structural G6 data WITHOUT depending on selectedNodeId / activePath / searchQuery
+  // so clicking, searching, or highlighting never re-triggers layout or collapses nodes.
+  const structureData = useMemo(() => {
+    const count = Math.max(filteredNodes.length, 1);
 
     return {
-      nodes: filteredNodes.map((n) => {
+      nodes: filteredNodes.map((n, idx) => {
         const meta = ENTITY_META[n.node_type];
         const fillColor = n.color || (n.is_noise ? '#334155' : meta.fill);
         const strokeColor = n.is_noise ? '#f59e0b' : meta.stroke;
         const iconDataUrl = n.node_type === 'Icon' ? n.properties?.icon_data_url : undefined;
-        const isMatch =
-          q.length > 0 &&
-          (n.label.toLowerCase().includes(q) ||
-            n.value.toLowerCase().includes(q) ||
-            n.tags.some((t) => t.toLowerCase().includes(q)));
 
-        const states: string[] = [];
-        if (n.id === selectedNodeId) states.push('selected');
-        if (hasPath) {
-          states.push(pathNodeSet.has(n.id) ? 'path' : 'dimmed');
-        } else if (q.length > 0) {
-          states.push(isMatch ? 'search' : 'dimmed');
-        }
+        // Deterministic spiral initial positions so force layouts never start with zero-distance overlap
+        const angle = (2 * Math.PI * idx) / count + idx * 0.35;
+        const radius = 140 + Math.sqrt(idx + 1) * 75;
+        const initX = n.x ?? Math.cos(angle) * radius;
+        const initY = n.y ?? Math.sin(angle) * radius;
 
         const badges: Array<Record<string, any>> = [];
         if (n.is_noise) {
@@ -153,13 +151,15 @@ export const GraphCanvas: React.FC = () => {
         }
 
         const style: Record<string, any> = {
+          x: initX,
+          y: initY,
           size: meta.size,
           fill: fillColor,
           stroke: strokeColor,
           lineWidth: n.is_noise ? 2.5 : 2,
           lineDash: n.is_noise ? [4, 3] : undefined,
           shadowColor: strokeColor,
-          shadowBlur: n.id === selectedNodeId ? 20 : 8,
+          shadowBlur: 10,
           labelText: truncateLabel(n.label, 26),
           labelFill: '#e2e8f0',
           labelFontSize: 11,
@@ -167,7 +167,7 @@ export const GraphCanvas: React.FC = () => {
           labelPlacement: 'bottom',
           labelOffsetY: 8,
           labelBackground: true,
-          labelBackgroundFill: 'rgba(6, 11, 22, 0.82)',
+          labelBackgroundFill: 'rgba(6, 11, 22, 0.85)',
           labelBackgroundRadius: 4,
           labelPadding: [2, 6],
           badges,
@@ -187,7 +187,6 @@ export const GraphCanvas: React.FC = () => {
 
         return {
           id: n.id,
-          states,
           data: {
             nodeType: n.node_type,
             value: n.value,
@@ -196,35 +195,72 @@ export const GraphCanvas: React.FC = () => {
           style,
         };
       }),
-      edges: filteredEdges.map((e) => {
-        const inPath = pathEdgeSet.has(e.id);
-        const states: string[] = [];
-        if (hasPath) {
-          states.push(inPath ? 'path' : 'dimmed');
-        }
-        return {
-          id: e.id,
-          source: e.source_id,
-          target: e.target_id,
-          states,
-          style: {
-            stroke: inPath ? '#22d3ee' : '#334155',
-            lineWidth: inPath ? 3.2 : 1.4,
-            endArrow: true,
-            endArrowSize: inPath ? 8 : 6,
-            endArrowFill: inPath ? '#22d3ee' : '#475569',
-            labelText: e.label || '',
-            labelFill: inPath ? '#67e8f9' : '#94a3b8',
-            labelFontSize: 10,
-            labelBackground: true,
-            labelBackgroundFill: 'rgba(6, 11, 22, 0.78)',
-            labelBackgroundRadius: 3,
-            labelPadding: [1, 4],
-          },
-        };
-      }),
+      edges: filteredEdges.map((e) => ({
+        id: e.id,
+        source: e.source_id,
+        target: e.target_id,
+        style: {
+          stroke: '#334155',
+          lineWidth: 1.5,
+          endArrow: true,
+          endArrowSize: 6,
+          endArrowFill: '#475569',
+          labelText: e.label || '',
+          labelFill: '#94a3b8',
+          labelFontSize: 10,
+          labelBackground: true,
+          labelBackgroundFill: 'rgba(6, 11, 22, 0.78)',
+          labelBackgroundRadius: 3,
+          labelPadding: [1, 4],
+        },
+      })),
     };
-  }, [filteredNodes, filteredEdges, selectedNodeId, activePath, searchQuery]);
+  }, [filteredNodes, filteredEdges]);
+
+  // Helper to apply visual highlight states without re-running layout
+  const syncVisualStates = () => {
+    const graph = graphRef.current;
+    if (!graph || !readyRef.current) return;
+
+    const q = searchQuery.trim().toLowerCase();
+    const pathNodeSet = new Set(activePath?.found ? activePath.node_ids : []);
+    const pathEdgeSet = new Set(activePath?.found ? activePath.edge_ids : []);
+    const hasPath = pathNodeSet.size > 0;
+
+    const stateMap: Record<string, string[]> = {};
+
+    for (const n of filteredNodes) {
+      const states: string[] = [];
+      if (n.id === selectedNodeId) states.push('selected');
+
+      const isMatch =
+        q.length > 0 &&
+        (n.label.toLowerCase().includes(q) ||
+          n.value.toLowerCase().includes(q) ||
+          n.tags.some((t) => t.toLowerCase().includes(q)));
+
+      if (hasPath) {
+        states.push(pathNodeSet.has(n.id) ? 'path' : 'dimmed');
+      } else if (q.length > 0) {
+        states.push(isMatch ? 'search' : 'dimmed');
+      }
+      stateMap[n.id] = states;
+    }
+
+    for (const e of filteredEdges) {
+      const states: string[] = [];
+      if (hasPath) {
+        states.push(pathEdgeSet.has(e.id) ? 'path' : 'dimmed');
+      }
+      stateMap[e.id] = states;
+    }
+
+    try {
+      graph.setElementState(stateMap, false);
+    } catch {
+      // ignore if elements are mid-transition
+    }
+  };
 
   // Initialize AntV G6 v5 Graph instance once
   useEffect(() => {
@@ -236,7 +272,8 @@ export const GraphCanvas: React.FC = () => {
       width: el.clientWidth || 800,
       height: el.clientHeight || 600,
       autoFit: 'view',
-      animation: true,
+      padding: 48,
+      animation: false,
       behaviors: ['drag-canvas', 'zoom-canvas', 'drag-element'],
       node: {
         type: 'circle',
@@ -271,6 +308,8 @@ export const GraphCanvas: React.FC = () => {
           path: {
             stroke: '#22d3ee',
             lineWidth: 3.2,
+            endArrowFill: '#22d3ee',
+            labelFill: '#67e8f9',
             shadowColor: '#22d3ee',
             shadowBlur: 14,
           },
@@ -285,13 +324,11 @@ export const GraphCanvas: React.FC = () => {
 
     graphRef.current = graph;
 
-    // Register canvas PNG exporter
     registerCanvasExporter(async () => {
       if (!graphRef.current) return null;
       return await graphRef.current.toDataURL({ mode: 'overall', type: 'image/png' });
     });
 
-    // Interactions
     graph.on(NodeEvent.CLICK, (evt: any) => {
       const targetId = evt?.target?.id;
       if (!targetId) return;
@@ -347,6 +384,7 @@ export const GraphCanvas: React.FC = () => {
     resizeObserver.observe(el);
 
     return () => {
+      readyRef.current = false;
       resizeObserver.disconnect();
       registerCanvasExporter(null);
       graph.destroy();
@@ -355,21 +393,51 @@ export const GraphCanvas: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Sync data & layout updates into G6
+  // Re-render & re-layout ONLY when graph structure or layout settings change
   useEffect(() => {
     const graph = graphRef.current;
     if (!graph) return;
-    graph.setLayout(buildLayoutConfig(layoutType));
-    graph.setData(g6Data as any);
-    graph.render().catch(() => {
-      // ignore transient render interruption
-    });
-  }, [g6Data, layoutType, layoutTrigger]);
+    let cancelled = false;
+    readyRef.current = false;
 
-  // Focus specific node when clicked from sidebar search or top hubs
+    const run = async () => {
+      try {
+        graph.stopLayout();
+      } catch {
+        // ignore if no layout running
+      }
+      graph.setLayout(buildLayoutConfig(layoutType));
+      graph.setData(structureData as any);
+      try {
+        await graph.render();
+        if (cancelled) return;
+        readyRef.current = true;
+        if (structureData.nodes.length > 0) {
+          await graph.fitView({ padding: 56 } as any);
+        }
+        syncVisualStates();
+      } catch {
+        // ignore superseded render
+      }
+    };
+
+    run();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [structureData, layoutType, layoutTrigger]);
+
+  // Apply selection / path / search highlight states without re-running layout
+  useEffect(() => {
+    syncVisualStates();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedNodeId, activePath, searchQuery, filteredNodes, filteredEdges]);
+
+  // Focus specific node when clicked from sidebar top hubs
   useEffect(() => {
     const graph = graphRef.current;
-    if (!graph || !focusNodeId) return;
+    if (!graph || !focusNodeId || !readyRef.current) return;
     try {
       graph.focusElement(focusNodeId, true);
     } catch {
