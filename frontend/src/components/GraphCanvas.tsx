@@ -90,14 +90,13 @@ function findFreeSpot(
   occupied: Array<[number, number]>,
   outwardAngle: number,
   slotIndex: number,
-  bounds?: { minX: number; maxX: number; minY: number; maxY: number },
-  minDist = 104
+  minDist = 148
 ): [number, number] {
-  const radii = [135, 195, 255, 315];
+  // Generous spacing matching full fruchterman layout breathability
+  const radii = [185, 265, 345, 425, 510];
   const angleOffsets = [0, 0.52, -0.52, 1.04, -1.04, 1.56, -1.56, 2.08, -2.08, 2.6, -2.6, Math.PI];
 
-  const baseAngle = outwardAngle + (slotIndex % 2 === 0 ? 1 : -1) * Math.ceil(slotIndex / 2) * 0.45;
-  let firstValidOutside: [number, number] | null = null;
+  const baseAngle = outwardAngle + (slotIndex % 2 === 0 ? 1 : -1) * Math.ceil(slotIndex / 2) * 0.56;
 
   for (const r of radii) {
     for (const off of angleOffsets) {
@@ -109,22 +108,13 @@ function findFreeSpot(
         const dy = cy - oy;
         return dx * dx + dy * dy >= minDist * minDist;
       });
-      if (!clear) continue;
-
-      const inside =
-        !bounds ||
-        (cx >= bounds.minX && cx <= bounds.maxX && cy >= bounds.minY && cy <= bounds.maxY);
-      if (inside) {
+      if (clear) {
         return [cx, cy];
-      }
-      if (!firstValidOutside) {
-        firstValidOutside = [cx, cy];
       }
     }
   }
-  if (firstValidOutside) return firstValidOutside;
-  const fallbackAngle = baseAngle + slotIndex * 0.7;
-  return [anchor[0] + Math.cos(fallbackAngle) * 200, anchor[1] + Math.sin(fallbackAngle) * 200];
+  const fallbackAngle = baseAngle + slotIndex * 0.72;
+  return [anchor[0] + Math.cos(fallbackAngle) * 320, anchor[1] + Math.sin(fallbackAngle) * 320];
 }
 
 function truncateLabel(text: string, maxLen = 22): string {
@@ -893,27 +883,6 @@ export const GraphCanvas: React.FC = () => {
         const targetPositions: Record<string, [number, number]> = {};
         const siblingCounter = new Map<string, number>();
 
-        // Compute visible canvas bounds in world coordinates so new nodes stay cleanly inside the current viewport without any viewport jump
-        let visibleBounds: { minX: number; maxX: number; minY: number; maxY: number } | undefined;
-        if (containerRef.current) {
-          try {
-            const cw = containerRef.current.clientWidth;
-            const ch = containerRef.current.clientHeight;
-            const topLeft = graph.getCanvasByViewport([72, 72] as any);
-            const bottomRight = graph.getCanvasByViewport([cw - 72, ch - 84] as any);
-            if (Array.isArray(topLeft) && Array.isArray(bottomRight)) {
-              visibleBounds = {
-                minX: Math.min(topLeft[0], bottomRight[0]),
-                maxX: Math.max(topLeft[0], bottomRight[0]),
-                minY: Math.min(topLeft[1], bottomRight[1]),
-                maxY: Math.max(topLeft[1], bottomRight[1]),
-              };
-            }
-          } catch {
-            // fallback to unconstrained placement
-          }
-        }
-
         addedRawNodes.forEach((n: any, idx: number) => {
           const anchor = parentMap.get(n.id) || centroid;
           const anchorKey = `${Math.round(anchor[0])},${Math.round(anchor[1])}`;
@@ -925,7 +894,7 @@ export const GraphCanvas: React.FC = () => {
           const outwardAngle =
             Math.hypot(dx, dy) > 10 ? Math.atan2(dy, dx) : (idx * 2 * Math.PI) / Math.max(addedRawNodes.length, 1);
 
-          const target = findFreeSpot(anchor, occupied, outwardAngle, slot, visibleBounds, 102);
+          const target = findFreeSpot(anchor, occupied, outwardAngle, slot, 148);
           occupied.push(target);
           posCacheRef.current.set(n.id, target);
           targetPositions[n.id] = target;
@@ -1099,9 +1068,9 @@ export const GraphCanvas: React.FC = () => {
         });
 
         if (structureData.nodes.length > 0) {
-          // Reserve comfortable breathing room around small starter graphs so subsequent steps grow inside viewport with zero jumps
+          // Match refreshed layout spacious scale right from the starter cluster
           if (structureData.nodes.length <= 8) {
-            await graph.zoomTo(0.82, false);
+            await graph.zoomTo(0.72, false);
             await graph.fitCenter(false);
           } else {
             await graph.fitView({ when: 'always', direction: 'both' }, false);
