@@ -3,6 +3,7 @@ import { AlertTriangle, CheckCircle2, Info, X, XCircle } from 'lucide-react';
 import { AuditModal } from './components/AuditModal';
 import { AutoPivotModal } from './components/AutoPivotModal';
 import { ContextMenu } from './components/ContextMenu';
+import { DemoPlayerDock } from './components/DemoPlayerDock';
 import { ExportModal } from './components/ExportModal';
 import { GraphCanvas } from './components/GraphCanvas';
 import { InspectorDrawer } from './components/InspectorDrawer';
@@ -34,6 +35,7 @@ export const App: React.FC = () => {
       <ContextMenu />
       <PivotGuardModal />
       <AutoPivotModal />
+      <DemoPlayerDock />
       <SeedModal />
       <SettingsModal />
       <ExportModal />

@@ -18,7 +18,7 @@ export const TopBar: React.FC = () => {
     activeWorkspaceId,
     selectWorkspace,
     createWorkspace,
-    loadDemoWorkspace,
+    startLiveDemoPlayback,
     deleteWorkspace,
     settings,
     account,
@@ -167,9 +167,9 @@ export const TopBar: React.FC = () => {
         </button>
 
         <button
-          onClick={loadDemoWorkspace}
+          onClick={startLiveDemoPlayback}
           className="h-7 px-2.5 rounded-md hover:bg-white/[0.06] text-xs text-zinc-400 hover:text-zinc-200 transition hidden md:inline-flex items-center"
-          title="加载离线仿真溯源案例"
+          title="实时回放 6 阶段全自动多跳溯源过程（无需 FOFA API Key）"
         >
           演示案例
         </button>

@@ -11,7 +11,7 @@ from . import __version__
 from .auto_pivot import run_auto_pivot_stream
 from .config import settings
 from .database import db
-from .demo_data import create_demo_workspace
+from .demo_data import create_demo_workspace, run_demo_playback_stream
 from .exporter import export_graphml, export_json_bundle, export_markdown_report
 from .fofa_client import FofaAPIError, fofa_client
 from .graph_algo import compute_graph_stats, find_shortest_path
@@ -153,6 +153,19 @@ async def create_workspace(req: WorkspaceCreate) -> WorkspaceOut:
 @app.post("/api/workspaces/demo", response_model=WorkspaceOut)
 async def create_demo() -> WorkspaceOut:
     return create_demo_workspace()
+
+
+@app.post("/api/workspaces/demo/stream")
+async def stream_demo(speed: str = Query(default="normal")) -> StreamingResponse:
+    return StreamingResponse(
+        run_demo_playback_stream(speed=speed),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
+    )
 
 
 @app.patch("/api/workspaces/{workspace_id}", response_model=WorkspaceOut)

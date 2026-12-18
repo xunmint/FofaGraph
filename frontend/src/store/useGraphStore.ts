@@ -66,6 +66,7 @@ interface GraphStore {
   pivotModal: PivotModalState;
   autoPivotOpen: boolean;
   autoPivotStartNode: GraphNode | null;
+  demoPlaybackTrigger: number;
   seedModalOpen: boolean;
   settingsModalOpen: boolean;
   exportModalOpen: boolean;
@@ -92,6 +93,8 @@ interface GraphStore {
   selectWorkspace: (id: string) => Promise<void>;
   createWorkspace: (name: string, description?: string) => Promise<void>;
   loadDemoWorkspace: () => Promise<void>;
+  startLiveDemoPlayback: () => void;
+  applyPathResult: (sourceId: string, targetId: string, result: PathFindResponse) => void;
   deleteWorkspace: (id: string) => Promise<void>;
   reloadGraph: () => Promise<void>;
 
@@ -163,6 +166,7 @@ export const useGraphStore = create<GraphStore>((set, get) => ({
   pivotModal: { open: false, node: null, option: null },
   autoPivotOpen: false,
   autoPivotStartNode: null,
+  demoPlaybackTrigger: 0,
   seedModalOpen: false,
   settingsModalOpen: false,
   exportModalOpen: false,
@@ -273,6 +277,15 @@ export const useGraphStore = create<GraphStore>((set, get) => ({
       get().notify('error', err?.message || '加载演示案例失败');
     }
   },
+
+  startLiveDemoPlayback: () => set((s) => ({ demoPlaybackTrigger: s.demoPlaybackTrigger + 1 })),
+
+  applyPathResult: (sourceId, targetId, result) =>
+    set({
+      pathSourceId: sourceId,
+      pathTargetId: targetId,
+      activePath: result,
+    }),
 
   deleteWorkspace: async (id) => {
     try {
