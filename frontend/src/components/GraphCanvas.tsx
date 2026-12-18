@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef } from 'react';
-import { CanvasEvent, Graph, NodeEvent } from '@antv/g6';
+import { CanvasEvent, Graph, NodeEvent, type LayoutOptions } from '@antv/g6';
 import {
   Crosshair,
   GitBranch,
@@ -13,7 +13,7 @@ import {
 import { useGraphStore } from '../store/useGraphStore';
 import { ENTITY_META, type GraphNode, type LayoutType } from '../types/graph';
 
-function buildLayoutConfig(layoutType: LayoutType): Record<string, any> {
+function buildLayoutConfig(layoutType: LayoutType): LayoutOptions {
   switch (layoutType) {
     case 'dagre':
       return {
