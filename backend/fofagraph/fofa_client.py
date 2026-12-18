@@ -11,7 +11,7 @@ import httpx
 from .config import settings
 from .database import db
 
-# Rich fields requested by default; gracefully downgraded for lower-tier FOFA memberships
+# Official FOFA API field names, ordered from highest membership tier to universal basic tier
 RICH_SEARCH_FIELDS = [
     "host",
     "ip",
@@ -24,16 +24,34 @@ RICH_SEARCH_FIELDS = [
     "city",
     "as_number",
     "as_organization",
-    "cert",
-    "cert.subject.cn",
-    "cert.subject.org",
-    "cert.issuer.org",
     "icp",
     "jarm",
     "icon_hash",
     "fid",
     "product",
-    "status_code",
+    "certs_subject_cn",
+    "certs_subject_org",
+    "certs_issuer_org",
+    "cert",
+]
+
+FINGERPRINT_NO_CERT_FIELDS = [
+    "host",
+    "ip",
+    "port",
+    "protocol",
+    "domain",
+    "title",
+    "server",
+    "country_name",
+    "city",
+    "as_number",
+    "as_organization",
+    "icp",
+    "jarm",
+    "icon_hash",
+    "fid",
+    "product",
 ]
 
 STANDARD_SEARCH_FIELDS = [
@@ -60,6 +78,8 @@ BASIC_SEARCH_FIELDS = [
     "title",
     "server",
     "country_name",
+    "as_number",
+    "as_organization",
 ]
 
 
@@ -103,6 +123,8 @@ class FofaClient:
 
     def __init__(self) -> None:
         self._limiter = EndpointRateLimiter()
+        self._best_field_tier: Dict[str, int] = {}
+        self._stats_unsupported: set[str] = set()
 
     @staticmethod
     def _runtime_creds() -> Tuple[str, str, int]:
@@ -162,7 +184,13 @@ class FofaClient:
                     db.add_audit_log(workspace_id, endpoint, query_text, 0, False, duration_ms, msg)
                     raise FofaAPIError(msg, status_code=resp.status_code)
 
-                payload = resp.json()
+                try:
+                    payload = resp.json()
+                except ValueError as exc:
+                    snippet = resp.text.strip()[:160].replace("\n", " ")
+                    msg = f"上游接口 ({endpoint}) 返回了非 JSON 响应（可能是接口不支持或服务端异常）: {snippet}"
+                    db.add_audit_log(workspace_id, endpoint, query_text, 0, False, duration_ms, msg)
+                    raise FofaAPIError(msg, status_code=502) from exc
         except httpx.RequestError as exc:
             duration_ms = int((time.monotonic() - t0) * 1000)
             msg = f"无法连接 FOFA 接口 ({api_base}): {exc}"
@@ -212,33 +240,38 @@ class FofaClient:
     ) -> Tuple[Dict[str, Any], bool]:
         """Call /api/v1/search/stats; fallback to size=1 search if mirror or tier lacks stats."""
         qbase64 = self._encode_query(query)
-        try:
-            return await self._request(
-                endpoint="/api/v1/search/stats",
-                params={"qbase64": qbase64, "fields": fields},
-                bucket="stats",
-                workspace_id=workspace_id,
-                query_text=query,
-                use_cache=True,
-                force_refresh=force_refresh,
-            )
-        except FofaAPIError:
-            # Graceful fallback: query 1 row via search/all to get exact `size`
-            fallback, cached = await self._request(
-                endpoint="/api/v1/search/all",
-                params={"qbase64": qbase64, "size": 1, "fields": "host"},
-                bucket="search",
-                workspace_id=workspace_id,
-                query_text=f"[count] {query}",
-                use_cache=True,
-                force_refresh=force_refresh,
-            )
-            return {
-                "size": int(fallback.get("size", 0)),
-                "aggs": {},
-                "distinct": {},
-                "fallback": True,
-            }, cached
+        api_base, _, _ = self._runtime_creds()
+        if api_base not in self._stats_unsupported:
+            try:
+                return await self._request(
+                    endpoint="/api/v1/search/stats",
+                    params={"qbase64": qbase64, "fields": fields},
+                    bucket="stats",
+                    workspace_id=workspace_id,
+                    query_text=query,
+                    use_cache=True,
+                    force_refresh=force_refresh,
+                )
+            except FofaAPIError as exc:
+                if exc.status_code >= 500 or "非 JSON" in exc.message:
+                    self._stats_unsupported.add(api_base)
+
+        # Graceful fallback: query 1 row via search/all to get exact `size`
+        fallback, cached = await self._request(
+            endpoint="/api/v1/search/all",
+            params={"qbase64": qbase64, "size": 1, "fields": "host"},
+            bucket="search",
+            workspace_id=workspace_id,
+            query_text=f"[count] {query}",
+            use_cache=True,
+            force_refresh=force_refresh,
+        )
+        return {
+            "size": int(fallback.get("size", 0)),
+            "aggs": {},
+            "distinct": {},
+            "fallback": True,
+        }, cached
 
     async def host_detail(
         self,
@@ -274,13 +307,17 @@ class FofaClient:
         qbase64 = self._encode_query(query)
         warnings: List[str] = []
         field_tiers = [
-            ("完整指纹字段", RICH_SEARCH_FIELDS),
-            ("标准字段", STANDARD_SEARCH_FIELDS),
-            ("基础字段", BASIC_SEARCH_FIELDS),
+            ("完整指纹与证书字段", RICH_SEARCH_FIELDS),
+            ("指纹扩展字段", FINGERPRINT_NO_CERT_FIELDS),
+            ("标准资产字段", STANDARD_SEARCH_FIELDS),
+            ("基础通用字段", BASIC_SEARCH_FIELDS),
         ]
 
+        api_base, _, _ = self._runtime_creds()
+        start_tier = self._best_field_tier.get(api_base, 0)
         last_err: Optional[FofaAPIError] = None
-        for tier_idx, (tier_name, fields) in enumerate(field_tiers):
+        for tier_idx in range(start_tier, len(field_tiers)):
+            tier_name, fields = field_tiers[tier_idx]
             fields_str = ",".join(fields)
             try:
                 if use_next:
@@ -314,6 +351,7 @@ class FofaClient:
                     raw_rows = payload.get("results") or []
                     records = [self._zip_row(fields, row) for row in raw_rows]
 
+                self._best_field_tier[api_base] = tier_idx
                 if tier_idx > 0:
                     warnings.append(f"当前账号权限不支持部分高级字段，已自动降级为「{tier_name}」完成查询。")
                 return records, total, cached, warnings
@@ -323,7 +361,19 @@ class FofaClient:
                 err_lower = exc.message.lower()
                 is_field_perm_error = any(
                     k in err_lower
-                    for k in ("field", "820001", "820031", "vip", "permission", "权限", "不支持", "字段")
+                    for k in (
+                        "field",
+                        "820001",
+                        "820031",
+                        "vip",
+                        "permission",
+                        "invalid",
+                        "权限",
+                        "不支持",
+                        "不被允许",
+                        "无权",
+                        "字段",
+                    )
                 )
                 if is_field_perm_error and tier_idx < len(field_tiers) - 1:
                     continue

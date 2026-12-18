@@ -6,7 +6,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import urlparse
 
 from .database import db
-from .fofa_client import fofa_client
+from .fofa_client import FofaAPIError, fofa_client
 from .models import (
     EdgeType,
     GraphEdgeOut,
@@ -358,9 +358,9 @@ async def preview_pivot(workspace_id: str, req: PivotPreviewRequest) -> PivotPre
 
 def _extract_cert_meta(record: Dict[str, Any]) -> Tuple[str, str, str, str]:
     """Extract (subject_cn, subject_org, issuer_org, serial_number) from FOFA record."""
-    cn = str(record.get("cert.subject.cn") or "").strip()
-    org = str(record.get("cert.subject.org") or "").strip()
-    issuer = str(record.get("cert.issuer.org") or "").strip()
+    cn = str(record.get("certs_subject_cn") or record.get("cert.subject.cn") or "").strip()
+    org = str(record.get("certs_subject_org") or record.get("cert.subject.org") or "").strip()
+    issuer = str(record.get("certs_issuer_org") or record.get("cert.issuer.org") or "").strip()
     raw_cert = str(record.get("cert") or "")
     sn = ""
 
@@ -765,24 +765,52 @@ async def execute_pivot(workspace_id: str, req: PivotExecuteRequest) -> PivotExe
             parsed = urlparse(host_str if "://" in host_str else f"http://{host_str}")
             target_ip = parsed.hostname or node.value
 
-        host_data, cached = await fofa_client.host_detail(
-            host=target_ip,
-            detail=True,
-            workspace_id=workspace_id,
-            force_refresh=req.force_refresh,
-        )
-        nodes, edges = ingest_host_detail(workspace_id, host_data, source_query=f"host:{target_ip}")
-        ports_count = len(host_data.get("ports") or [])
-        return PivotExecuteResponse(
-            query=f"host:{target_ip}",
-            endpoint="host",
-            fetched_records=ports_count,
-            total_available=ports_count,
-            added_nodes=nodes,
-            added_edges=edges,
-            cached=cached,
-            warnings=[],
-        )
+        try:
+            host_data, cached = await fofa_client.host_detail(
+                host=target_ip,
+                detail=True,
+                workspace_id=workspace_id,
+                force_refresh=req.force_refresh,
+            )
+            nodes, edges = ingest_host_detail(workspace_id, host_data, source_query=f"host:{target_ip}")
+            ports_count = len(host_data.get("ports") or [])
+            return PivotExecuteResponse(
+                query=f"host:{target_ip}",
+                endpoint="host",
+                fetched_records=ports_count,
+                total_available=ports_count,
+                added_nodes=nodes,
+                added_edges=edges,
+                cached=cached,
+                warnings=[],
+            )
+        except FofaAPIError:
+            fallback_query = f'ip="{escape_fofa_val(target_ip)}"'
+            records, total, cached, warnings = await fofa_client.search_assets(
+                query=fallback_query,
+                size=min(req.size, 100),
+                full=req.full,
+                use_next=False,
+                workspace_id=workspace_id,
+                force_refresh=req.force_refresh,
+            )
+            nodes, edges = ingest_fofa_records(
+                workspace_id=workspace_id,
+                records=records,
+                source_query=fallback_query,
+                anchor_node=node,
+            )
+            warnings.insert(0, "当前 API 端点暂不支持 /v1/host 聚合接口，已自动降级为 ip 查询完成端口画像。")
+            return PivotExecuteResponse(
+                query=fallback_query,
+                endpoint="search/all (host fallback)",
+                fetched_records=len(records),
+                total_available=total,
+                added_nodes=nodes,
+                added_edges=edges,
+                cached=cached,
+                warnings=warnings,
+            )
 
     final_query = build_filtered_query(
         opt.query,
