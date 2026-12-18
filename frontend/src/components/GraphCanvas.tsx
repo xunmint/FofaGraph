@@ -156,12 +156,15 @@ export const GraphCanvas: React.FC = () => {
           size: meta.size,
           fill: fillColor,
           stroke: strokeColor,
+          opacity: 1,
+          iconOpacity: 1,
           lineWidth: n.is_noise ? 2.5 : 2,
           lineDash: n.is_noise ? [4, 3] : undefined,
           shadowColor: strokeColor,
           shadowBlur: 10,
           labelText: truncateLabel(n.label, 26),
           labelFill: '#e2e8f0',
+          labelOpacity: 1,
           labelFontSize: 11,
           labelFontWeight: 500,
           labelPlacement: 'bottom',
@@ -202,11 +205,15 @@ export const GraphCanvas: React.FC = () => {
         style: {
           stroke: '#334155',
           lineWidth: 1.5,
+          opacity: 1,
+          shadowBlur: 0,
+          shadowColor: 'transparent',
           endArrow: true,
           endArrowSize: 6,
           endArrowFill: '#475569',
           labelText: e.label || '',
           labelFill: '#94a3b8',
+          labelOpacity: 1,
           labelFontSize: 10,
           labelBackground: true,
           labelBackgroundFill: 'rgba(6, 11, 22, 0.78)',
@@ -257,6 +264,7 @@ export const GraphCanvas: React.FC = () => {
 
     try {
       graph.setElementState(stateMap, false);
+      graph.draw();
     } catch {
       // ignore if elements are mid-transition
     }
@@ -298,6 +306,7 @@ export const GraphCanvas: React.FC = () => {
           },
           dimmed: {
             opacity: 0.2,
+            iconOpacity: 0.2,
             labelOpacity: 0.2,
           },
         },
@@ -371,7 +380,24 @@ export const GraphCanvas: React.FC = () => {
 
     graph.on(CanvasEvent.CLICK, () => {
       closeContextMenu();
+      const st = useGraphStore.getState();
+      if (st.activePath || st.pathSourceId) {
+        st.clearPath();
+      }
+      if (st.selectedNodeId) {
+        st.setSelectedNodeId(null);
+      }
     });
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        const st = useGraphStore.getState();
+        st.closeContextMenu();
+        if (st.activePath || st.pathSourceId) st.clearPath();
+        if (st.searchQuery) st.setSearchQuery('');
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
 
     const resizeObserver = new ResizeObserver(() => {
       if (!containerRef.current || !graphRef.current) return;
@@ -384,6 +410,7 @@ export const GraphCanvas: React.FC = () => {
     resizeObserver.observe(el);
 
     return () => {
+      window.removeEventListener('keydown', handleKeyDown);
       readyRef.current = false;
       resizeObserver.disconnect();
       registerCanvasExporter(null);
