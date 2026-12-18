@@ -34,16 +34,14 @@ export const ContextMenu: React.FC = () => {
     <>
       <div className="fixed inset-0 z-40" onClick={closeContextMenu} onContextMenu={(e) => { e.preventDefault(); closeContextMenu(); }} />
       <div
-        className="fixed z-50 w-72 bg-panel/95 backdrop-blur-md border border-slate-700 rounded-xl shadow-2xl overflow-hidden"
+        className="fixed z-50 w-68 bg-[#121216]/95 backdrop-blur-md border border-white/[0.1] rounded-xl shadow-2xl overflow-hidden"
         style={{ left: Math.max(12, left), top: Math.max(12, top) }}
       >
         {/* Header */}
-        <div className="px-3 py-2.5 border-b border-slate-800 bg-slate-900/80">
+        <div className="px-3 py-2 border-b border-white/[0.07]">
           <div className="flex items-center gap-2">
-            <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded border ${meta.badgeBg}`}>
-              {meta.short}
-            </span>
-            <span className="text-xs font-semibold text-slate-100 truncate">{node.label}</span>
+            <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: meta.stroke }} />
+            <span className="text-xs font-medium text-zinc-100 truncate">{node.label}</span>
           </div>
           {node.is_noise && (
             <div className="mt-1 text-[10px] text-amber-300 truncate">
@@ -53,11 +51,8 @@ export const ContextMenu: React.FC = () => {
         </div>
 
         {/* FOFA Pivot Options */}
-        <div className="p-1.5 border-b border-slate-800">
-          <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1">
-            <Compass className="w-3 h-3 text-cyan-400" />
-            FOFA 多维拓线 (Pivot)
-          </div>
+        <div className="p-1 border-b border-white/[0.07]">
+          <div className="px-2 py-1 text-[10px] font-medium text-zinc-500">FOFA 拓线</div>
 
           {contextMenu.loading ? (
             <div className="px-2 py-3 flex items-center gap-2 text-xs text-slate-400">

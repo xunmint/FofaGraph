@@ -4,12 +4,13 @@ export default {
   theme: {
     extend: {
       colors: {
-        canvas: '#060b16',
-        panel: '#0c1322',
-        surface: '#111a2e',
+        canvas: '#09090b',
+        panel: '#0e0e11',
+        surface: '#16161a',
       },
       fontFamily: {
-        mono: ['JetBrains Mono', 'Fira Code', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+        sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'PingFang SC', 'Segoe UI', 'sans-serif'],
+        mono: ['JetBrains Mono', 'SF Mono', 'Fira Code', 'ui-monospace', 'monospace'],
       },
     },
   },

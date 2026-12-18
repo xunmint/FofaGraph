@@ -833,15 +833,15 @@ export const GraphCanvas: React.FC = () => {
 
       {/* Folded Leaf Services Hint Chip */}
       {totalFoldedCount > 0 && !activePath && !pathSourceId && (
-        <div className="absolute top-3 left-3 z-20 bg-indigo-950/85 border border-indigo-500/40 rounded-xl px-3 py-1.5 text-[11px] text-indigo-200 backdrop-blur flex items-center gap-2 shadow-lg">
+        <div className="absolute top-3 left-3 z-20 bg-[#121216]/90 border border-white/[0.09] rounded-lg px-3 py-1.5 text-[11px] text-zinc-300 backdrop-blur flex items-center gap-2 shadow-lg">
           <span>
-            已智能折叠 <strong className="font-mono text-indigo-100">{totalFoldedCount}</strong> 个孤立端口服务为{' '}
-            <strong className="font-mono text-indigo-100">{clusters.length}</strong> 个聚合簇（点击虚线圆圈可按需展开）
+            已折叠 <strong className="font-mono text-zinc-100">{totalFoldedCount}</strong> 个孤立端口为{' '}
+            <strong className="font-mono text-zinc-100">{clusters.length}</strong> 个聚合簇（点击虚线节点可展开）
           </span>
           {expandedClusterOwners.size > 0 && (
             <button
               onClick={() => setExpandedClusterOwners(new Set())}
-              className="text-cyan-300 hover:underline shrink-0"
+              className="text-zinc-100 underline underline-offset-2 shrink-0"
             >
               全部收起
             </button>
@@ -851,14 +851,14 @@ export const GraphCanvas: React.FC = () => {
 
       {/* Active Path Banner */}
       {(pathSourceId || activePath) && (
-        <div className="absolute top-3 left-1/2 -translate-x-1/2 z-20 max-w-2xl bg-slate-900/95 border border-cyan-500/50 rounded-xl px-4 py-2.5 shadow-xl shadow-cyan-950/50 backdrop-blur flex items-center gap-3">
-          <Route className="w-4 h-4 text-cyan-400 shrink-0" />
-          <div className="text-xs text-slate-200 truncate">
-            {activePath ? activePath.summary : '已选定寻路起点，请按住 Shift 点击画布中另一个节点查找最短关联路径…'}
+        <div className="absolute top-3 left-1/2 -translate-x-1/2 z-20 max-w-2xl bg-[#121216]/95 border border-white/[0.14] rounded-lg px-3.5 py-2 shadow-2xl backdrop-blur flex items-center gap-3">
+          <Route className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+          <div className="text-xs text-zinc-200 truncate">
+            {activePath ? activePath.summary : '已选定寻路起点，请按住 Shift 点击另一个节点查找最短关联路径…'}
           </div>
           <button
             onClick={clearPath}
-            className="p-1 rounded-md text-slate-400 hover:text-white hover:bg-slate-800 shrink-0"
+            className="p-1 rounded-md text-zinc-400 hover:text-white hover:bg-white/[0.08] shrink-0"
             title="清除路径高亮 (Esc)"
           >
             <X className="w-3.5 h-3.5" />
@@ -867,42 +867,42 @@ export const GraphCanvas: React.FC = () => {
       )}
 
       {/* Bottom Floating Canvas Controls */}
-      <div className="absolute bottom-4 left-4 z-20 flex items-center gap-1.5 bg-slate-900/90 border border-slate-700/70 rounded-xl p-1.5 backdrop-blur shadow-lg">
+      <div className="absolute bottom-4 left-4 z-20 flex items-center gap-0.5 bg-[#121216]/90 border border-white/[0.09] rounded-lg p-1 backdrop-blur shadow-xl">
         <button
           onClick={handleZoomIn}
-          className="p-2 rounded-lg text-slate-300 hover:text-cyan-300 hover:bg-slate-800 transition"
+          className="h-7 w-7 rounded-md text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] flex items-center justify-center transition"
           title="放大画布"
         >
-          <ZoomIn className="w-4 h-4" />
+          <ZoomIn className="w-3.5 h-3.5" />
         </button>
         <button
           onClick={handleZoomOut}
-          className="p-2 rounded-lg text-slate-300 hover:text-cyan-300 hover:bg-slate-800 transition"
+          className="h-7 w-7 rounded-md text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] flex items-center justify-center transition"
           title="缩小画布"
         >
-          <ZoomOut className="w-4 h-4" />
+          <ZoomOut className="w-3.5 h-3.5" />
         </button>
         <button
           onClick={handleFitView}
-          className="p-2 rounded-lg text-slate-300 hover:text-cyan-300 hover:bg-slate-800 transition"
-          title="自适应全图视野"
+          className="h-7 w-7 rounded-md text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] flex items-center justify-center transition"
+          title="自适应全图"
         >
-          <Maximize2 className="w-4 h-4" />
+          <Maximize2 className="w-3.5 h-3.5" />
         </button>
-        <div className="w-px h-5 bg-slate-700 mx-0.5" />
+        <div className="w-px h-4 bg-white/[0.08] mx-1" />
         <button
           onClick={triggerRelayout}
-          className="p-2 rounded-lg text-slate-300 hover:text-cyan-300 hover:bg-slate-800 transition"
-          title="重新计算当前布局"
+          className="h-7 w-7 rounded-md text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] flex items-center justify-center transition"
+          title="重新布局"
         >
-          <RefreshCw className="w-4 h-4" />
+          <RefreshCw className="w-3.5 h-3.5" />
         </button>
         <button
-          onClick={() => notify('info', '悬停节点可聚光灯聚焦 1 跳邻域；右键节点拓线；Shift+点击双节点寻路；点击空白或按 Esc 恢复全图。')}
-          className="px-2.5 py-1.5 rounded-lg text-xs text-slate-400 hover:text-cyan-300 hover:bg-slate-800 flex items-center gap-1.5 transition"
+          onClick={() => notify('info', '悬停节点聚光灯聚焦 1 跳邻域；右键节点拓线；Shift+点击双节点寻路；点击空白或按 Esc 恢复。')}
+          className="h-7 px-2 rounded-md text-[11px] text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.06] flex items-center gap-1.5 transition"
         >
-          <Crosshair className="w-3.5 h-3.5" />
-          <span>悬停聚焦 · 右键拓线 · Shift寻路</span>
+          <Crosshair className="w-3 h-3" />
+          <span>右键拓线 · Shift 寻路</span>
         </button>
       </div>
     </div>
