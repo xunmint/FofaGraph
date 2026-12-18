@@ -474,8 +474,8 @@ async def run_demo_playback_stream(speed: str = "normal") -> AsyncIterator[str]:
     Stream the full 6-stage autonomous pivoting walkthrough step-by-step via SSE,
     allowing users & reviewers to watch the graph grow live without needing a FOFA key.
     """
-    delay_pre = 0.25 if speed == "fast" else (0.0 if speed == "instant" else 0.7)
-    delay_step = 0.45 if speed == "fast" else (0.0 if speed == "instant" else 1.25)
+    delay_pre = 0.35 if speed == "fast" else (0.0 if speed == "instant" else 0.85)
+    delay_step = 0.65 if speed == "fast" else (0.0 if speed == "instant" else 1.65)
 
     ws = db.create_workspace(
         name="自动溯源演示：跨境仿冒基础设施",

@@ -261,7 +261,7 @@ export const DemoPlayerDock: React.FC = () => {
       {!collapsed && (
         <div className="px-3.5 py-2.5 max-h-56 overflow-y-auto space-y-2 font-mono text-[11px]">
           {logs.map((entry) => (
-            <div key={entry.id} className="flex items-start gap-2 leading-relaxed">
+            <div key={entry.id} className="animate-fade-in-up flex items-start gap-2 leading-relaxed">
               {entry.status === 'running' && (
                 <Loader2 className="w-3 h-3 text-zinc-300 animate-spin shrink-0 mt-0.5" />
               )}
