@@ -29,6 +29,7 @@ const DEFAULT_ALLOWED: NodeType[] = ['Domain', 'IP', 'Icon', 'Cert', 'JARM', 'IC
 export const AutoPivotModal: React.FC = () => {
   const {
     autoPivotOpen,
+    autoPivotOpenNonce,
     autoPivotStartNode,
     closeAutoPivotModal,
     activeWorkspaceId,
@@ -71,8 +72,12 @@ export const AutoPivotModal: React.FC = () => {
     }
     if (!running) {
       setMinimized(false);
+    } else {
+      setDockCollapsed(false);
+      notify('info', '自动溯源正在运行中，如需新任务请先点击右下角「停止」');
     }
-  }, [autoPivotOpen, autoPivotStartNode]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoPivotOpen, autoPivotStartNode, autoPivotOpenNonce]);
 
   useEffect(() => {
     logEndRef.current?.scrollIntoView({ behavior: 'smooth' });

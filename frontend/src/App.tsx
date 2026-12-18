@@ -41,8 +41,8 @@ export const App: React.FC = () => {
       <ExportModal />
       <AuditModal />
 
-      {/* Toast Notifications */}
-      <div className="fixed bottom-4 right-4 z-[60] flex flex-col gap-2 max-w-md pointer-events-none">
+      {/* Toast Notifications (top-right so they never overlap bottom-right progress docks) */}
+      <div className="fixed top-14 right-4 z-[60] flex flex-col gap-2 max-w-md pointer-events-none">
         {toasts.map((t) => (
           <div
             key={t.id}

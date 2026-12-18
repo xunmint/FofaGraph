@@ -65,6 +65,7 @@ interface GraphStore {
   contextMenu: ContextMenuState;
   pivotModal: PivotModalState;
   autoPivotOpen: boolean;
+  autoPivotOpenNonce: number;
   autoPivotStartNode: GraphNode | null;
   demoPlaybackTrigger: number;
   seedModalOpen: boolean;
@@ -165,6 +166,7 @@ export const useGraphStore = create<GraphStore>((set, get) => ({
   contextMenu: { visible: false, x: 0, y: 0, node: null, options: [], loading: false },
   pivotModal: { open: false, node: null, option: null },
   autoPivotOpen: false,
+  autoPivotOpenNonce: 0,
   autoPivotStartNode: null,
   demoPlaybackTrigger: 0,
   seedModalOpen: false,
@@ -400,11 +402,12 @@ export const useGraphStore = create<GraphStore>((set, get) => ({
   closePivotModal: () => set({ pivotModal: { open: false, node: null, option: null } }),
 
   openAutoPivotModal: (startNode = null) =>
-    set({
+    set((s) => ({
       autoPivotOpen: true,
+      autoPivotOpenNonce: s.autoPivotOpenNonce + 1,
       autoPivotStartNode: startNode,
       contextMenu: { visible: false, x: 0, y: 0, node: null, options: [], loading: false },
-    }),
+    })),
 
   closeAutoPivotModal: () => set({ autoPivotOpen: false, autoPivotStartNode: null }),
 
